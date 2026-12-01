@@ -13,7 +13,6 @@ const DEFAULT_SETTINGS: AppSettings = {
     elevenLabsApiKey: '',
     elevenLabsVoiceId: '21m00Tcm4TlvDq8ikWAM',
   },
-  theme: 'light',
   showConfidence: true,
   demoMode: true,
   phraseBuilderMode: true,
@@ -22,7 +21,8 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 function loadSettings(): AppSettings {
   try {
-    const stored = localStorage.getItem('voxera-settings') || localStorage.getItem('signspeak-settings');
+    const stored =
+      localStorage.getItem('voxera-settings') || localStorage.getItem('signspeak-settings');
     if (stored) {
       const parsed = JSON.parse(stored);
       return {

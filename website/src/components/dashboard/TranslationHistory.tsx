@@ -1,4 +1,4 @@
-import { Trash2, Cpu, Zap, Clock, Volume2 } from 'lucide-react';
+import { Trash2, Cpu, FlaskConical, Keyboard, Volume2 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Tooltip } from '../ui/Tooltip';
 import { cn } from '../../lib/utils';
@@ -19,6 +19,16 @@ function timeAgo(date: Date): string {
   return new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function SourceIcon({ source }: { source: TranslationHistoryItem['source'] }) {
+  if (source === 'device') {
+    return <Cpu className="h-3.5 w-3.5 shrink-0 text-success" aria-label="Live device" />;
+  }
+  if (source === 'simulated') {
+    return <FlaskConical className="h-3.5 w-3.5 shrink-0 text-warning-foreground" aria-label="Simulated" />;
+  }
+  return <Keyboard className="h-3.5 w-3.5 shrink-0 text-primary-text" aria-label="Manual" />;
+}
+
 export function TranslationHistory({
   history,
   onClear,
@@ -27,78 +37,70 @@ export function TranslationHistory({
 }: TranslationHistoryProps) {
   return (
     <div className="space-y-2">
-      {/* Header */}
-      <div className="flex items-center justify-between px-1 py-0.5">
-        <div className="flex items-center gap-1.5 text-muted-foreground">
-          <Clock className="h-3.5 w-3.5" />
-          <span className="text-xs font-medium">
-            {history.length > 0
-              ? `${history.length} translation${history.length !== 1 ? 's' : ''}`
-              : 'No translations yet'}
-          </span>
-        </div>
+      <div className="flex items-center justify-between px-1">
+        <span className="text-xs font-medium text-muted-foreground">
+          {history.length > 0
+            ? `${history.length} recent ${history.length === 1 ? 'message' : 'messages'}`
+            : 'No messages yet'}
+        </span>
         {history.length > 0 && (
-          <Tooltip content="Clear history" side="left">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClear}
-              aria-label="Clear history"
-              className="text-muted-foreground hover:text-destructive"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          </Tooltip>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClear}
+            aria-label="Clear communication history"
+            className="h-8 px-2 text-xs text-muted-foreground hover:text-urgent-text"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Clear</span>
+          </Button>
         )}
       </div>
 
-      {/* List */}
       {history.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground/75">
-          Translated signs and timestamps will appear here.
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          Spoken phrases and gestures appear here.
         </p>
       ) : (
-        <ul className="max-h-72 space-y-0.5 overflow-y-auto scrollbar-thin pr-0.5">
+        <ul className="max-h-56 space-y-0.5 overflow-y-auto scrollbar-thin pr-0.5">
           {history.map((item, idx) => (
             <li
               key={item.id}
               className={cn(
-                'group flex items-center justify-between gap-2 rounded-md px-2.5 py-2 transition-colors',
-                idx === 0
-                  ? 'bg-primary/5 dark:bg-primary/10'
-                  : 'hover:bg-muted/50'
+                'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors',
+                idx === 0 ? 'bg-accent/70' : 'hover:bg-muted/50'
               )}
             >
-              {/* Source icon + text */}
-              <div className="flex items-center gap-2 min-w-0">
-                {item.source === 'simulated' ? (
-                  <Zap className="h-3 w-3 shrink-0 text-warning" aria-label="Simulated" />
-                ) : (
-                  <Cpu className="h-3 w-3 shrink-0 text-success" aria-label="Live device" />
-                )}
-                <span className="truncate text-sm font-medium">{item.text}</span>
+              <div className="flex min-w-0 items-center gap-2">
+                <SourceIcon source={item.source} />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">{item.text}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {item.source === 'device'
+                      ? 'Live'
+                      : item.source === 'simulated'
+                        ? 'Simulated'
+                        : 'Manual'}
+                    {showConfidence &&
+                      item.source !== 'manual' &&
+                      item.confidence !== undefined &&
+                      ` · ${Math.round(item.confidence * 100)}%${item.source === 'simulated' ? ' (mock)' : ''}`}
+                  </p>
+                </div>
               </div>
 
-              {/* Meta + Replay */}
-              <div className="flex shrink-0 items-center gap-1.5 tabular">
-                {showConfidence && (
-                  <span className="text-xs text-muted-foreground">
-                    {Math.round(item.confidence * 100)}%
-                  </span>
-                )}
-                <span className="text-xs text-muted-foreground">
-                  {timeAgo(item.timestamp)}
-                </span>
+              <div className="flex shrink-0 items-center gap-1 tabular">
+                <span className="text-xs text-muted-foreground">{timeAgo(item.timestamp)}</span>
                 {onReplay && (
-                  <Tooltip content={`Speak "${item.text}"`} side="left">
+                  <Tooltip content={`Replay "${item.text}"`} side="left">
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       onClick={() => onReplay(item.text)}
-                      aria-label={`Speak ${item.text}`}
-                      className="h-6 w-6 text-muted-foreground opacity-75 hover:opacity-100 hover:text-foreground"
+                      aria-label={`Replay ${item.text}`}
+                      className="min-h-[36px] min-w-[36px] text-muted-foreground hover:text-foreground"
                     >
-                      <Volume2 className="h-3 w-3" />
+                      <Volume2 className="h-3.5 w-3.5" />
                     </Button>
                   </Tooltip>
                 )}

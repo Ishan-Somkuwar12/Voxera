@@ -1,126 +1,53 @@
-# SignSpeak
+# Voxera SignSpeak (Frontend)
 
-> Real-time sign language to voice conversion interface for the SignSpeak smart glove project.
+> Assistive sign-to-voice web dashboard for the Voxera ESP32 smart glove prototype.
+
+See the root [`README.md`](../README.md) and [`PROJECT_STATUS.md`](../PROJECT_STATUS.md) for overall project phases and architecture.
 
 ## Tech Stack
 
-| Tool | Purpose |
-|------|---------|
-| **React 19** + **Vite 8** | UI framework + fast dev/build tooling |
-| **TypeScript** | End-to-end type safety |
-| **Tailwind CSS v3** | Utility-first styling with dark mode |
-| **Lucide React** | Consistent icon set |
-| **Web Speech API** | Browser-native text-to-speech (zero cost) |
-| **Firebase** | Realtime Database stub — ready for Phase 2 |
+- **React 19 + Vite 8 + TypeScript**
+- **Tailwind CSS v3 + Radix UI** (`Inter` interface font, `Manrope` headings, light & dark modes)
+- **Lucide React** icons
+- **Web Speech API** (zero-cost browser TTS with error fallback and recognition chime)
+- **Firebase Hosting** (`firebase.json` + `.firebaserc`, free Spark plan)
 
-## Features
+## Commands
 
-| Feature | Status |
-|---------|--------|
-| Live translation dashboard | ✅ |
-| Large, readable translated text (5xl / 6xl) | ✅ |
-| Auto-speak on new gesture | ✅ |
-| Manual speak / stop button | ✅ |
-| Device connectivity status | ✅ |
-| Translation history (up to 50 entries) | ✅ |
-| Voice speed, volume & language settings | ✅ |
-| Gesture library — 20 gestures, search + filter | ✅ |
-| Demo mode — 5 simulated gestures | ✅ |
-| Light / dark mode (persisted) | ✅ |
-| Simulated vs live data distinction | ✅ |
-| Firebase hardware integration | 🔜 Phase 2 |
-
-## Setup
-
-### Prerequisites
-
-- **Node.js** ≥ 18
-- **pnpm** ≥ 8 — install with `npm install -g pnpm`
-
-### Install & Run
-
-```bash
-cd website
+```powershell
+cd C:\Voxera\website
 pnpm install
-pnpm dev
+pnpm dev      # Start local dev server (http://localhost:5173)
+pnpm lint     # Run oxlint checks
+pnpm build    # TypeScript check + Vite production bundle (dist/)
+pnpm preview  # Preview dist/ locally
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+## Deploy to Firebase Hosting
 
-### Production Build
-
-```bash
-pnpm build      # TypeScript check + Vite bundle
-pnpm preview    # Preview the production build locally
+```powershell
+cd C:\Voxera\website
+pnpm build
+firebase.cmd deploy --only hosting
 ```
 
-## Project Structure
+## Folder Overview
 
-```
+```text
 src/
 ├── components/
-│   ├── dashboard/            # Feature panels
-│   │   ├── DemoPanel.tsx           – 5 gesture simulation buttons
-│   │   ├── DeviceStatus.tsx        – Bluetooth/Wi-Fi connectivity card
-│   │   ├── GestureLibrary.tsx      – Searchable gesture reference
-│   │   ├── TranslationDisplay.tsx  – Large translated text + TTS controls
-│   │   ├── TranslationHistory.tsx  – Timestamped history list
-│   │   └── VoiceSettings.tsx       – Speed, volume, language, toggles
-│   ├── layout/
-│   │   └── Header.tsx              – Logo, device status pill, theme toggle
-│   └── ui/                   # Reusable primitives
-│       ├── Badge.tsx
-│       ├── Button.tsx
-│       ├── Card.tsx
-│       ├── Select.tsx
-│       ├── Slider.tsx
-│       └── Switch.tsx
-├── hooks/                    # State & behaviour, decoupled from UI
-│   ├── useGestureData.ts     – Gesture state + push/clear
-│   ├── useSettings.ts        – Voice + app settings with localStorage
-│   ├── useSpeech.ts          – Web Speech API wrapper
-│   └── useTheme.ts           – Dark/light mode toggle + persistence
-├── lib/
-│   ├── constants.ts          – Gesture definitions, demo set, languages
-│   └── utils.ts              – cn() Tailwind class merger
-├── pages/
-│   └── Dashboard.tsx         – Main page, composes all panels
-├── services/
-│   └── firebase.ts           – Firebase stub (commented, Phase 2 ready)
-├── types/
-│   └── index.ts              – Shared TypeScript interfaces
-├── App.tsx
-├── index.css                 – Tailwind directives + CSS variable theme
-└── main.tsx
+│   ├── dashboard/    # TranslationDisplay, PhraseBuilder, QuickPhrases, DemoPanel, DeviceStatus, DiagnosticsPanel, GestureLibrary, TranslationHistory, VoiceSettings
+│   ├── layout/       # Header (branding, Communication/Diagnostics switcher, device status, theme)
+│   └── ui/           # Accessible UI primitives (Badge, Button, Card, Input, Select, Slider, Switch, Tabs, Tooltip)
+├── hooks/            # useGestureData, useSpeech, useSettings, useTheme
+├── lib/              # constants.ts (single-glove reviewed gestures, quick phrases, presets), utils.ts
+├── pages/            # Dashboard.tsx
+├── services/         # firebase.ts (inactive commented stub; Phase 3 targets direct Web Bluetooth BLE)
+└── types/            # Shared TypeScript interfaces
 ```
 
-## Demo Mode
+## Notes
 
-Click any button in the **Demo Gestures** strip:
-
-1. The translated text updates instantly with an amber **Simulated** badge and confidence score.
-2. If **Auto-speak** is on, the browser speaks the word aloud immediately.
-3. The entry appears at the top of **Translation History** with a ⚡ icon.
-
-Live hardware data will show a green **Live Device** badge and 🖥 icon instead.
-
-## Firebase Integration (Phase 2)
-
-1. Uncomment `src/services/firebase.ts` and fill in your project config.
-2. Create `.env.local` in `website/`:
-
-```env
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_DATABASE_URL=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-```
-
-3. Import `subscribeToGloveData` into `useGestureData.ts` and call `pushGesture(label, confidence, 'device')` on each Firebase event.
-
-## Browser Compatibility
-
-The Web Speech API (text-to-speech) is supported in Chrome, Edge, Safari, and Firefox. If TTS is unavailable, the speak button is hidden automatically and a mute icon is shown.
+- **Phase 2.5 Scope:** Uses simulated gesture data and manual quick phrases only. Physical ESP32 WROOM-32 hardware, Web Bluetooth (BLE) pairing, and sensor calibration are scheduled for **Phase 3**.
+- **Gesture Claims:** The 20 entries in the Gesture Library represent a single-glove prototype reference (5 primary Phase 3 candidates, 10 experimental, 5 planned) and are not yet physically validated or a full ISL/ASL translator.
+- **Speech Language:** Selects browser voice pronunciation accent only; it does not translate text between languages.

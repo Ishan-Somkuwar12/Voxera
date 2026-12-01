@@ -1,7 +1,6 @@
 import { useEffect, useCallback, useState } from 'react';
-import { Volume2, Delete, X, Copy, Check } from 'lucide-react';
+import { Volume2, RotateCcw, VolumeX, Undo2, Trash2, Copy, Check } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { Tooltip } from '../ui/Tooltip';
 import { cn } from '../../lib/utils';
 
 interface PhraseBuilderProps {
@@ -24,12 +23,14 @@ export function PhraseBuilder({
   onClear,
 }: PhraseBuilderProps) {
   const [copied, setCopied] = useState(false);
+  const [spokenPhrase, setSpokenPhrase] = useState<string | null>(null);
   const phrase = words.join(' ');
 
   const handleSpeak = useCallback(() => {
     if (isSpeaking) {
       onStop();
     } else if (phrase) {
+      setSpokenPhrase(phrase);
       onSpeak(phrase);
     }
   }, [isSpeaking, phrase, onSpeak, onStop]);
@@ -45,10 +46,15 @@ export function PhraseBuilder({
     }
   };
 
-  // Keyboard shortcuts: Shift+Space to speak phrase, Shift+Backspace to undo last word
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
       if (e.code === 'Space' && e.shiftKey && words.length > 0) {
         e.preventDefault();
         handleSpeak();
@@ -62,67 +68,74 @@ export function PhraseBuilder({
     return () => window.removeEventListener('keydown', handler);
   }, [words.length, handleSpeak, onBackspace]);
 
+  const isReplay = Boolean(phrase && spokenPhrase === phrase);
+
   return (
     <section
       aria-label="Phrase builder"
-      className="rounded-lg border border-border bg-card shadow-xs"
+      className="rounded-xl border border-border bg-card p-4 shadow-xs"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <span className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Phrase Builder
-        </span>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-sm font-semibold text-foreground">Phrase Builder</h2>
+          {words.length > 0 && (
+            <span className="text-xs text-muted-foreground tabular">
+              {words.length} {words.length === 1 ? 'word' : 'words'}
+            </span>
+          )}
+        </div>
+
         <div className="flex items-center gap-1">
-          <Tooltip content={copied ? 'Copied phrase' : 'Copy phrase'} side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={handleCopy}
-              disabled={words.length === 0}
-              aria-label="Copy phrase"
-            >
-              {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
-            </Button>
-          </Tooltip>
-          <Tooltip content="Delete last word (Shift+Backspace)" side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onBackspace}
-              disabled={words.length === 0}
-              aria-label="Delete last word"
-            >
-              <Delete className="h-3.5 w-3.5" />
-            </Button>
-          </Tooltip>
-          <Tooltip content="Clear phrase" side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClear}
-              disabled={words.length === 0}
-              aria-label="Clear phrase"
-            >
-              <X className="h-3.5 w-3.5" />
-            </Button>
-          </Tooltip>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleCopy}
+            disabled={words.length === 0}
+            aria-label="Copy built phrase"
+            className="h-9 px-2.5 text-muted-foreground hover:text-foreground"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copied ? 'Copied' : 'Copy'}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBackspace}
+            disabled={words.length === 0}
+            aria-label="Undo last word (Shift+Backspace)"
+            className="h-9 px-2.5 text-muted-foreground hover:text-foreground"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            <span>Undo</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClear}
+            disabled={words.length === 0}
+            aria-label="Clear phrase"
+            className="h-9 px-2.5 text-muted-foreground hover:text-urgent-text"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Clear</span>
+          </Button>
         </div>
       </div>
 
-      <div className="p-3">
-        {/* Word chips */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div
           className={cn(
-            'min-h-[44px] flex flex-wrap items-center gap-1.5 rounded border border-dashed border-border p-2',
-            words.length === 0 && 'text-xs text-muted-foreground'
+            'min-h-[44px] flex-1 flex flex-wrap items-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/35 px-3 py-1.5',
+            words.length === 0 && 'text-sm text-muted-foreground'
           )}
         >
           {words.length === 0 ? (
-            <span className="px-1">Accumulated signs will form a sentence here…</span>
+            <span>Selected words form a sentence here</span>
           ) : (
             words.map((word, idx) => (
               <span
                 key={`${word}-${idx}`}
-                className="rounded-sm bg-primary/10 px-2 py-0.5 text-sm font-medium text-primary"
+                className="rounded-md bg-primary/10 px-2 py-0.5 text-sm font-medium text-primary-text"
               >
                 {word}
               </span>
@@ -130,27 +143,32 @@ export function PhraseBuilder({
           )}
         </div>
 
-        {/* Speak action */}
         {speechSupported && (
-          <div className="mt-2.5 flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              {words.length > 0
-                ? `${words.length} word${words.length !== 1 ? 's' : ''}`
-                : 'Combine multiple signs and speak as one sentence'}
-            </p>
-            <Tooltip content="Speak full phrase (Shift+Space)" side="top">
-              <Button
-                variant={isSpeaking ? 'outline' : 'default'}
-                size="sm"
-                onClick={handleSpeak}
-                disabled={words.length === 0 && !isSpeaking}
-                aria-label={isSpeaking ? 'Stop speaking' : 'Speak phrase'}
-              >
-                <Volume2 className="h-3.5 w-3.5" />
-                {isSpeaking ? 'Stop' : 'Speak Phrase'}
-              </Button>
-            </Tooltip>
-          </div>
+          <Button
+            variant={isSpeaking ? 'outline' : 'secondary'}
+            size="touch"
+            onClick={handleSpeak}
+            disabled={words.length === 0 && !isSpeaking}
+            aria-label={isSpeaking ? 'Stop speaking phrase' : 'Speak built phrase'}
+            className="shrink-0"
+          >
+            {isSpeaking ? (
+              <>
+                <VolumeX className="h-4 w-4" />
+                <span>Stop</span>
+              </>
+            ) : isReplay ? (
+              <>
+                <RotateCcw className="h-4 w-4" />
+                <span>Replay Phrase</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="h-4 w-4" />
+                <span>Speak Phrase</span>
+              </>
+            )}
+          </Button>
         )}
       </div>
     </section>

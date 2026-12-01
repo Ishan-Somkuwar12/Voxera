@@ -1,9 +1,9 @@
 # Voxera (SignSpeak) — Project Status
 
 **Last Updated:** 2026-12-01  
-**Current Phase:** Phase 2 Complete (Firebase Hosting Live) / Phase 3 Pending Connectivity Architecture Approval  
+**Current Phase:** Phase 2.5 Complete (UI/UX Refinement — Ready for Local Review before Phase 2.5 Redeploy)  
 **Workspace Root:** `C:\Voxera`  
-**Live Deployment:** https://voxera-494d7.web.app (`voxera-494d7`, Spark Free Plan)
+**Live Deployment (Phase 2 baseline):** https://voxera-494d7.web.app (`voxera-494d7`, Spark Free Plan)
 
 ---
 
@@ -20,10 +20,10 @@ Voxera is an assistive sign-to-voice translation system pairing an ESP32 smart g
 **Web Frontend & Hosting Stack (`website/package.json`):**
 - React `^19.3.1` + React DOM `^19.3.1`
 - Vite `^8.3.6` + TypeScript `~7.0.2`
-- Tailwind CSS `^3.4.19`
+- Tailwind CSS `^3.4.19` (`Inter` body + `Manrope` headings; custom teal/navy light & dark palette)
 - Radix UI primitives (`slot`, `slider`, `switch`, `tabs`, `tooltip`), `class-variance-authority`, `clsx`, `tailwind-merge`
 - `lucide-react` `^1.77.0`
-- `firebase` `^13.4.0` (installed; RTDB runtime usage currently commented out)
+- `firebase` `^13.4.0` (installed; RTDB stub commented out)
 - **Hosting:** Firebase Hosting (`firebase-tools` `15.37.0`, Spark plan, `website/firebase.json` + `website/.firebaserc`)
 
 ---
@@ -36,53 +36,53 @@ website/
 ├── firebase.json                    # Hosting config: public="dist", SPA rewrite -> /index.html
 ├── .gitignore                       # Ignores node_modules, dist, *.local, .firebase, firebase-debug*.log
 └── src/
-    ├── pages/Dashboard.tsx          # Composes header, left hero/phrase/demo, right 4-tab sidebar
+    ├── pages/Dashboard.tsx          # Communication Mode & Diagnostics Mode switcher + shared state
     ├── components/
-    │   ├── layout/Header.tsx        # Brand wordmark, Demo Mode badge, connection pill, theme toggle
+    │   ├── layout/Header.tsx        # Custom Voxera mark, Communication/Diagnostics tabs, connection pill, theme toggle
     │   ├── dashboard/
-    │   │   ├── TranslationDisplay.tsx # Live aria-live="polite" output, copy, TTS controls, confidence/latency
-    │   │   ├── PhraseBuilder.tsx      # Sentence chip composer, Shift+Backspace undo, Shift+Space speak
-    │   │   ├── DemoPanel.tsx          # 5 simulated gestures + keyboard hotkeys 1–5
-    │   │   ├── DeviceStatus.tsx       # Connection card + simulated flex/IMU telemetry preview
-    │   │   ├── TranslationHistory.tsx # Up to 50 timestamped items + audio replay
-    │   │   ├── GestureLibrary.tsx     # 20 gestures across 9 categories + search + Play trigger
-    │   │   └── VoiceSettings.tsx      # Engine (Web Speech / ElevenLabs), voice, speed, volume, toggles
-    │   └── ui/                      # Badge, Button, Card, Input, Select, Slider, Switch, Tabs, Tooltip
+    │   │   ├── TranslationDisplay.tsx # Live aria-live="polite" output, Speak/Replay/Copy, Full-Screen view, error notice
+    │   │   ├── PhraseBuilder.tsx      # Sentence composer with Copy, Undo, Clear, Speak/Replay Phrase
+    │   │   ├── QuickPhrases.tsx       # Glove-free manual quick phrases + custom phrase input
+    │   │   ├── DemoPanel.tsx          # Diagnostics simulated gesture triggers (keys 1–5)
+    │   │   ├── DeviceStatus.tsx       # Phase 3 BLE readiness, calibration slot, flex/MPU6050 telemetry preview
+    │   │   ├── DiagnosticsPanel.tsx   # Event source metrics, speech diagnostics, BLE/calibration status
+    │   │   ├── TranslationHistory.tsx # Up to 50 entries distinguishing Manual, Simulated, and ESP32 Live
+    │   │   ├── GestureLibrary.tsx     # 20 single-glove reviewed gestures (Phase 3 Candidates/Experimental/Planned)
+    │   │   └── VoiceSettings.tsx      # Engine, Speech Language (pronunciation only), voice, speed, volume, toggles
+    │   └── ui/                      # Badge, Button (44px touch sizes), Card, Input, Select, Slider, Switch, Tabs, Tooltip
     ├── hooks/
-    │   ├── useGestureData.ts        # Gesture state, history, phrase buffer, deviceStatus & simulated telemetry
-    │   ├── useSpeech.ts             # Web Speech API, Web Audio chime, optional ElevenLabs fetch client
+    │   ├── useGestureData.ts        # 'manual' | 'simulated' | 'device' state, BLE readiness flags, history, phrase buffer
+    │   ├── useSpeech.ts             # Web Speech API (race-safe cancel/speak + local-voice preference + error mapping)
     │   ├── useSettings.ts           # Persisted app/voice settings ('voxera-settings')
     │   └── useTheme.ts              # Light/dark DOM class & persistence ('signspeak-theme')
     ├── services/
-    │   └── firebase.ts              # Commented-out Firebase RTDB stub (export {};)
+    │   └── firebase.ts              # Commented-out optional cloud stub (not active; Phase 3 targets direct BLE)
     └── lib/
-        ├── constants.ts             # 20 SUPPORTED_GESTURES, 5 DEMO_GESTURES, languages, ElevenLabs presets
+        ├── constants.ts             # Single-glove reviewed SUPPORTED_GESTURES, QUICK_PHRASES, DEMO_GESTURES
         └── utils.ts                 # cn() Tailwind class helper
 ```
 
 **Data Acquisition Boundary:**  
-All UI components read from `Dashboard.tsx`, which consumes `useGestureData()`. Replacing or augmenting simulated data requires connecting a transport hook/service (`Web Bluetooth` or `Firebase RTDB`) to call `pushGesture(label, confidence, 'device', latencyMs)` and `setDeviceStatus(...)`.
+All UI components read from `Dashboard.tsx`, which consumes `useGestureData()`. Phase 3 Web Bluetooth (BLE) will plug into `useGestureData()` via `pushGesture(label, confidence, 'device', latencyMs)` and `setDeviceStatus(...)` without redesigning the UI.
 
 ---
 
 ## 3. Completed Features
 
 ### Phase 1 — Frontend & GitHub Sync (Complete)
-- Responsive two-column SignSpeak dashboard with light and dark themes
-- Accessible `aria-live="polite"` translation hero with `Simulated Data` vs `ESP32 Live` visual distinction
-- Demo Mode (`Hello`, `Thank You`, `Yes`, `No`, `I Need Help`) with hotkeys `1`–`5`
-- Phrase Builder (`PhraseBuilder.tsx`) with copy, backspace, clear, and full-sentence TTS
-- Browser-native Web Speech API synthesis (`useSpeech.ts`) with language, system voice, speed, volume, auto-speak, loading/error states, and Web Audio recognition chime
-- Translation history (`localStorage` key `voxera-history`, max `50` entries) with replay and clear
-- Searchable 20-gesture library with category counts and per-gesture `Play` trigger
-- Offline device status card + simulated 5-finger flex and 6-axis IMU preview bars
-- Initial GitHub synchronization on `main` (`532c57a`)
+- Modular React + Vite + TypeScript dashboard, local persistence, Web Speech TTS, GitHub repo setup (`532c57a`).
 
 ### Phase 2 — Firebase Hosting Deployment (Complete)
-- Installed `firebase-tools` (`15.37.0`) globally and authenticated Firebase CLI
-- Bound `website/` to Firebase project `voxera-494d7` (`425903816229`) via `website/.firebaserc`
-- Configured `website/firebase.json` (`public: "dist"`, SPA rewrite `** -> /index.html`)
-- Deployed production build to **https://voxera-494d7.web.app** and verified HTTP `200`, static assets, UI interactions, theme switching, and SPA fallback routing
+- Configured `website/.firebaserc` (`voxera-494d7`) and `website/firebase.json` (`public: "dist"`, SPA rewrite) and deployed baseline (`61f629b`) to **https://voxera-494d7.web.app**.
+
+### Phase 2.5 — UI/UX Refinement & Accessibility (Complete — Preview Channel)
+- **Visual Identity:** Neutral surfaces (`#FAFAFA` / `#FFFFFF` light, `#121318` / `#191B22` dark) with refined indigo primary accents (`#4F46E5` / `#5E54EE`), `Inter` + `Manrope` typography, custom Voxera mark, minimal borders, zero glassmorphism/gradients, and `@media (prefers-reduced-motion: reduce)` support.
+- **Communication Mode:** Compact two-column layout pairing the large translation hero (`Speak`/`Replay`/`Stop`/`Copy`/`Full Screen`) and `PhraseBuilder` (`Undo`/`Clear`/`Copy`/`Speak Phrase`) directly alongside `QuickPhrases` (`Manual` input usable without hardware) and `History`/`Gestures`/`Settings` tabs.
+- **Diagnostics Mode:** Isolates all technical/phase indicators, simulated gesture controls (`1`–`5`), `DeviceStatusCard` with Flex & MPU6050 telemetry (`Simulated Preview` + `Reset`), `DiagnosticsPanel`, and Phase 3 BLE / calibration slots.
+- **Truthful Data Distinction:** Separates `Manual Input`, `Simulated Data` (labeled as mock values, not hardware measurements), and future `ESP32 Live`; labels `Speech Language` accurately as pronunciation only.
+- **Web Speech Robustness:** Fixes synchronous `cancel()`-then-`speak()` race, prefers local OS voices, retries once on voice failure, maps `synthesis-failed` and other codes to clear user guidance, and preserves text output if speech fails.
+- **Single-Glove Gesture Library:** Reviews all 20 signs for single-glove (`ESP32` + flex + `MPU6050`) feasibility, marks `Phase 3 Candidates (5)` / `Experimental (10)` / `Planned (5)`, prioritizes urgent & basic needs, and avoids unvalidated ISL/ASL claims.
+- **Accessibility:** `min-h-[44px]` touch controls, visible `:focus-visible` outlines, `aria-live="polite"` announcements, WCAG 2.2 AA contrast pairings.
 
 ---
 
@@ -90,23 +90,21 @@ All UI components read from `Dashboard.tsx`, which consumes `useGestureData()`. 
 
 | Area | Status | Notes |
 |---|---|---|
-| **Live ESP32 Connectivity** | Not implemented | Awaiting approval: Direct Web Bluetooth (BLE) vs Firebase RTDB. |
-| **ESP32 Firmware** | Empty (`Firmware/`) | No `.ino` / `.cpp` / PlatformIO code written yet. |
-| **Hardware Documentation** | Empty (`Docs/`) | No schematic, pinout, or gesture calibration specs written yet. |
-| **Firebase RTDB & Auth** | Inactive / Unconfigured | `firebase.ts` remains commented out; no `.env.local` or `database.rules.json` (not enabled in Phase 2). |
-| **ElevenLabs Live Verification** | Unverified | Browser-side `fetch` exists in `useSpeech.ts`, untested with an API key; no backend proxy exists. |
-| **Phase 2 GitHub Push** | Ready for review | Commit & push `website/.firebaserc`, `website/firebase.json`, `website/.gitignore`, `PROJECT_STATUS.md`, `README.md`. |
+| **Phase 2.5 Hosting Redeploy** | Pending user review | Local preview on `http://localhost:5173/` ready; deploy after user sign-off. |
+| **Phase 2.5 Git Commit & Push** | Pending user review | Stage, commit, and push Phase 2.5 changes to `origin/main`. |
+| **Phase 3 Web Bluetooth (BLE)** | Structurally prepared | `src/services/ble.ts` + live `requestDevice`/GATT notifications to be implemented in Phase 3. |
+| **ESP32 WROOM-32 Firmware** | Empty (`Firmware/`) | Flex + MPU6050 sampling, calibration, DFPlayer Mini playback, and BLE GATT server pending Phase 3. |
+| **Hardware Documentation** | Empty (`Docs/`) | Schematics, pinout, and calibration guide pending Phase 3. |
+| **ElevenLabs Live Verification** | Unverified / Opt-in | Retained only as optional fallback UI; untested with API key and requires proxy before production key use. |
 
 ---
 
 ## 5. Known Issues & Technical Debt
 
-1. **Client-Side ElevenLabs API Key Storage:** `useSettings.ts` stores `elevenLabsApiKey` in plaintext `localStorage` and `useSpeech.ts` sends it directly from browser JS (`xi-api-key` header). Also `rate` and `pitch` sliders are not sent to ElevenLabs (`stability: 0.5`, `similarity_boost: 0.75` are fixed), and `elevenLabsVoiceId` should be URI-encoded if customized.
-2. **Browser Autoplay Gate for Live Hardware TTS:** Browsers block `speechSynthesis` and `AudioContext` until a user interaction occurs; a live hardware mode needs an explicit `"Enable Voice Output"` click/unlock indicator on connection.
-3. **Unused Exported Helpers in `useGestureData.ts`:** `toggleDeviceConnection`, `setDeviceStatus`, and `addCustomWordToPhrase` exist but are not wired to UI yet.
-4. **Unused Dependencies in `website/package.json`:** `@radix-ui/react-dialog`, `@radix-ui/react-scroll-area`, `@radix-ui/react-select`, and `@radix-ui/react-separator` are unused in `src/`.
-5. **Documentation & Starter Residue:** `website/README.md` predates the `26-11-2026` UI redesign (`PhraseBuilder`, telemetry preview, ElevenLabs UI); unused starter files (`src/App.css`, `src/assets/*`) and ignored stale folders (`/Voxera/`, `/cVoxerawebsite/`) remain on disk.
-6. **Config Minor Notes:** `useTheme.ts` stores theme in `'signspeak-theme'`, whereas `AppSettings` in `useSettings.ts` carries an unused `theme` property. `tsconfig.app.json` has `noUnusedLocals: false` and `noUnusedParameters: false`. `oxlint` reports 2 fast-refresh warnings for `buttonVariants` and `badgeVariants`.
+1. **Client-Side ElevenLabs Key Handling:** If a user enters an ElevenLabs key in optional Settings, it is stored in browser `localStorage` and sent client-side. Keep disabled by default or proxy via backend if ever adopted.
+2. **Browser Autoplay Policy for Live Hardware Speech:** Browsers block unprompted speech before a user interaction; in Phase 3, clicking `"Connect ESP32 Glove"` will naturally satisfy this gesture gate.
+3. **Unused Legacy Artifacts & Packages:** `@radix-ui/react-dialog`, `@radix-ui/react-scroll-area`, `@radix-ui/react-select`, and `@radix-ui/react-separator` in `website/package.json`, `src/App.css`, `src/assets/*`, and ignored `/Voxera/` + `/cVoxerawebsite/` remain unused on disk.
+4. **Config Minor Notes:** `tsconfig.app.json` still has `noUnusedLocals: false` and `noUnusedParameters: false`; `useTheme.ts` uses `'signspeak-theme'` while settings use `'voxera-settings'`.
 
 ---
 
@@ -118,17 +116,11 @@ pnpm build
 firebase.cmd deploy --only hosting
 ```
 
-*(Use `firebase.cmd` in Windows PowerShell when `.ps1` execution policy restricts global npm shims.)*
-
 ---
 
-## 7. Next Steps (Awaiting Phase 3 Architecture Approval)
+## 7. Next Steps (Phase 3)
 
-1. **Commit & Push Phase 2 Hosting Config:** Review `git status` / `git diff` and push to `origin/main`.
-2. **Select Connectivity Architecture:** Choose **Direct ESP32 BLE (Web Bluetooth)** (recommended for offline wearable use + low latency) or **Firebase RTDB** (for Safari/iOS or multi-viewer cloud sync).
-3. **Implement Selected Connectivity Layer (Incremental):**
-   - Add transport service (`src/services/ble.ts` or activate `src/services/firebase.ts`)
-   - Subscribe inside `useGestureData.ts` feeding `pushGesture(..., 'device')` and live `setDeviceStatus(...)`
-   - Wire connect/disconnect controls and audio-unlock UX in `DeviceStatus.tsx`
-4. **Develop ESP32 WROOM-32 Firmware (`Firmware/`):** Implement flex + MPU6050 sampling, gesture classification, DFPlayer Mini playback, and BLE GATT / RTDB telemetry output.
-5. **Hardware End-to-End Test & Security Hardening:** Validate physical glove → browser → TTS flow, move ElevenLabs behind a proxy if retained, and clean up unused packages/docs.
+1. Review Phase 2.5 locally and redeploy to Firebase Hosting (`firebase.cmd deploy --only hosting`).
+2. Commit & push Phase 2.5 changes to GitHub (`main`).
+3. Implement Phase 3 Web Bluetooth service (`src/services/ble.ts`), live sensor/gesture streaming in `useGestureData.ts`, and min/max flex sensor calibration UI.
+4. Build and flash ESP32 WROOM-32 firmware in `Firmware/` (flex sensors + MPU6050 + DFPlayer Mini + BLE GATT server) and test end-to-end with physical hardware.

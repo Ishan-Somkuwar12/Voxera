@@ -1,8 +1,18 @@
-import { useState } from 'react';
-import { Volume2, VolumeX, MicOff, Copy, Check, Loader2, AlertTriangle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Volume2,
+  RotateCcw,
+  VolumeX,
+  MicOff,
+  Copy,
+  Check,
+  Loader2,
+  AlertTriangle,
+  Maximize2,
+  Minimize2,
+} from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import { Tooltip } from '../ui/Tooltip';
 import { cn } from '../../lib/utils';
 import type { GestureReading } from '../../types';
 
@@ -10,17 +20,19 @@ interface TranslationDisplayProps {
   gesture: GestureReading | null;
   isSpeaking: boolean;
   isLoadingSpeech?: boolean;
+  lastSpokenText?: string | null;
   speechError?: string | null;
   onClearSpeechError?: () => void;
   speechSupported: boolean;
   showConfidence: boolean;
   onSpeak: () => void;
   onStop: () => void;
+  compact?: boolean;
 }
 
 function SpeakingWaveform() {
   return (
-    <div className="flex items-end gap-0.5 h-5" aria-hidden="true">
+    <div className="flex h-4 items-end gap-0.5" aria-hidden="true">
       {[1, 2, 3, 4, 5].map(i => (
         <span
           key={i}
@@ -32,19 +44,44 @@ function SpeakingWaveform() {
   );
 }
 
+function SourceBadge({ source }: { source: GestureReading['source'] }) {
+  if (source === 'device') {
+    return <Badge variant="live">Live</Badge>;
+  }
+  if (source === 'simulated') {
+    return <Badge variant="simulated">Simulated</Badge>;
+  }
+  return <Badge variant="manual">Manual</Badge>;
+}
+
 export function TranslationDisplay({
   gesture,
   isSpeaking,
   isLoadingSpeech = false,
+  lastSpokenText = null,
   speechError,
   onClearSpeechError,
   speechSupported,
   showConfidence,
   onSpeak,
   onStop,
+  compact = false,
 }: TranslationDisplayProps) {
   const [copied, setCopied] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [localSpokenId, setLocalSpokenId] = useState<string | null>(null);
   const hasGesture = gesture !== null;
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreen]);
 
   const handleCopy = async () => {
     if (!gesture) return;
@@ -57,154 +94,258 @@ export function TranslationDisplay({
     }
   };
 
-  return (
-    <section
-      aria-label="Live translation output"
-      className="rounded-lg border border-border bg-card shadow-xs overflow-hidden"
-    >
-      {/* Top meta bar */}
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="whitespace-nowrap text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Translation Output
-          </span>
-          {hasGesture && (
-            <Badge variant={gesture.source === 'simulated' ? 'simulated' : 'live'}>
-              {gesture.source === 'simulated' ? 'Simulated Data' : 'ESP32 Live'}
-            </Badge>
-          )}
-        </div>
+  const handleSpeakClick = () => {
+    if (gesture) {
+      setLocalSpokenId(gesture.id);
+    }
+    onSpeak();
+  };
 
-        <div className="flex items-center gap-1.5">
-          {hasGesture && (
-            <Tooltip content={copied ? 'Copied' : 'Copy text'} side="bottom">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleCopy}
-                aria-label="Copy translated text"
-                className="text-muted-foreground hover:text-foreground"
-              >
-                {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
-              </Button>
-            </Tooltip>
-          )}
+  const hasSpokenCurrent = Boolean(
+    hasGesture && (lastSpokenText === gesture.label || localSpokenId === gesture.id)
+  );
 
-          {hasGesture && speechSupported && (
-            isLoadingSpeech ? (
-              <div className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                <span className="hidden sm:inline">Synthesizing…</span>
-              </div>
-            ) : isSpeaking ? (
-              <div className="flex items-center gap-2">
-                <SpeakingWaveform />
-                <Tooltip content="Stop playback" side="bottom">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={onStop}
-                    aria-label="Stop speaking"
-                    className="text-primary"
-                  >
-                    <VolumeX className="h-3.5 w-3.5" />
-                  </Button>
-                </Tooltip>
-              </div>
+  const actionControls = (
+    <div className="flex flex-wrap items-center gap-2">
+      {speechSupported && (
+        isLoadingSpeech ? (
+          <div className="inline-flex min-h-[44px] items-center gap-2 rounded border border-border px-3.5 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin text-primary-text" />
+            <span>Speaking…</span>
+          </div>
+        ) : isSpeaking ? (
+          <Button
+            variant="outline"
+            size="touch"
+            onClick={onStop}
+            aria-label="Stop speech output"
+            className="border-primary/40 text-primary-text"
+          >
+            <SpeakingWaveform />
+            <VolumeX className="h-4 w-4" />
+            <span>Stop</span>
+          </Button>
+        ) : (
+          <Button
+            variant="default"
+            size="touch"
+            onClick={handleSpeakClick}
+            disabled={!hasGesture}
+            aria-label={hasSpokenCurrent ? 'Replay phrase aloud' : 'Speak phrase aloud'}
+          >
+            {hasSpokenCurrent ? (
+              <RotateCcw className="h-4 w-4" />
             ) : (
-              <Tooltip content="Speak aloud" side="bottom">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={onSpeak}
-                  aria-label="Speak translation"
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                </Button>
-              </Tooltip>
-            )
-          )}
-
-          {!speechSupported && (
-            <span className="text-muted-foreground" title="Speech synthesis not supported in this browser">
-              <MicOff className="h-3.5 w-3.5" />
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Main text area */}
-      <div className="px-5 py-8 md:py-11" aria-live="polite" aria-atomic="true">
-        <p
-          key={gesture?.id ?? 'empty'}
-          className={cn(
-            'font-semibold leading-none tracking-tight transition-all duration-200 break-words',
-            hasGesture
-              ? 'text-5xl sm:text-6xl md:text-7xl text-foreground animate-slide-up'
-              : 'text-xl sm:text-2xl text-muted-foreground/75 font-normal'
-          )}
-        >
-          {hasGesture ? gesture.label : 'Waiting for gesture…'}
-        </p>
-
-        {!hasGesture && (
-          <p className="mt-2.5 text-sm text-muted-foreground">
-            Trigger a simulated gesture below (or press keys 1–5) to preview live translation and voice output.
-          </p>
-        )}
-
-        {hasGesture && (
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            {showConfidence && (
-              <div className="flex items-center gap-2">
-                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary transition-all duration-500"
-                    style={{ width: `${Math.round(gesture.confidence * 100)}%` }}
-                  />
-                </div>
-                <span className="tabular text-xs font-medium text-muted-foreground">
-                  {Math.round(gesture.confidence * 100)}% confidence
-                </span>
-              </div>
+              <Volume2 className="h-4 w-4" />
             )}
-            {gesture.latencyMs !== undefined && (
+            <span>{hasSpokenCurrent ? 'Replay' : 'Speak'}</span>
+          </Button>
+        )
+      )}
+
+      <Button
+        variant="outline"
+        size="touch"
+        onClick={handleCopy}
+        disabled={!hasGesture}
+        aria-label="Copy translated text"
+      >
+        {copied ? (
+          <>
+            <Check className="h-4 w-4 text-success" />
+            <span>Copied</span>
+          </>
+        ) : (
+          <>
+            <Copy className="h-4 w-4" />
+            <span>Copy</span>
+          </>
+        )}
+      </Button>
+
+      {!compact && (
+        <Button
+          variant="ghost"
+          size="touch"
+          onClick={() => setIsFullscreen(true)}
+          aria-label="Open full-screen translation display"
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <Maximize2 className="h-4 w-4" />
+          <span className="hidden sm:inline">Full Screen</span>
+        </Button>
+      )}
+
+      {!speechSupported && (
+        <span
+          className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-xs text-muted-foreground"
+          title="Web Speech API is not supported in this browser"
+        >
+          <MicOff className="h-4 w-4" />
+          <span>Voice unavailable</span>
+        </span>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <section
+        aria-label="Translated message"
+        className="rounded-xl border border-border bg-card shadow-xs"
+      >
+        <div className={cn(compact ? 'p-4 sm:p-5' : 'p-5 sm:p-6')}>
+          {/* Compact inline status row — no heavy header divider */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Current message
+              </span>
+              {hasGesture && <SourceBadge source={gesture.source} />}
+            </div>
+
+            {hasGesture && (
               <span className="tabular text-xs text-muted-foreground">
-                {gesture.latencyMs}ms latency
+                {new Date(gesture.timestamp).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
               </span>
             )}
-            <span className="tabular text-xs text-muted-foreground">
-              {new Date(gesture.timestamp).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              })}
-            </span>
           </div>
-        )}
 
-        {speechError && (
-          <div
-            role="status"
-            className="mt-4 flex items-center justify-between gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground dark:text-warning"
-          >
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span>{speechError}</span>
-            </div>
-            {onClearSpeechError && (
-              <button
-                type="button"
-                onClick={onClearSpeechError}
-                className="text-xs underline underline-offset-2 hover:opacity-80"
-              >
-                Dismiss
-              </button>
+          {/* Primary Translation Output */}
+          <div aria-live="polite" aria-atomic="true">
+            <p
+              key={gesture?.id ?? 'empty'}
+              className={cn(
+                'font-heading font-bold leading-tight tracking-tight break-words',
+                hasGesture
+                  ? compact
+                    ? 'text-3xl sm:text-4xl text-foreground animate-slide-up'
+                    : 'text-4xl sm:text-5xl lg:text-6xl text-foreground animate-slide-up'
+                  : 'text-xl sm:text-2xl font-semibold text-muted-foreground'
+              )}
+            >
+              {hasGesture ? gesture.label : 'Ready to speak'}
+            </p>
+
+            {!hasGesture && (
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Choose a quick phrase or type your own message to display and speak it aloud.
+              </p>
+            )}
+
+            {/* Live device metrics (hardware only) or subtle mock note when simulated */}
+            {hasGesture && gesture.source === 'device' && showConfidence && gesture.confidence !== undefined && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular">
+                <span>{Math.round(gesture.confidence * 100)}% confidence</span>
+                {gesture.latencyMs !== undefined && <span>{gesture.latencyMs}ms</span>}
+              </div>
+            )}
+
+            {hasGesture && gesture.source === 'simulated' && showConfidence && gesture.confidence !== undefined && (
+              <p className="mt-2.5 text-xs text-muted-foreground tabular">
+                Simulated sample (mock: {Math.round(gesture.confidence * 100)}%
+                {gesture.latencyMs !== undefined ? `, ${gesture.latencyMs}ms` : ''})
+              </p>
             )}
           </div>
-        )}
-      </div>
-    </section>
+
+          {/* Primary Controls */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            {actionControls}
+          </div>
+
+          {speechError && (
+            <div
+              role="status"
+              className="mt-3 flex items-start justify-between gap-3 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning-foreground"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span className="leading-relaxed">{speechError}</span>
+              </div>
+              {onClearSpeechError && (
+                <button
+                  type="button"
+                  onClick={onClearSpeechError}
+                  className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Accessible Full-Screen Display */}
+      {isFullscreen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-screen translation display"
+          className="!mt-0 fixed inset-0 z-50 flex flex-col justify-between bg-background p-6 md:p-10"
+        >
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <span className="font-heading text-sm font-bold text-foreground">
+                Voxera SignSpeak
+              </span>
+              {hasGesture && <SourceBadge source={gesture.source} />}
+            </div>
+            <Button
+              variant="outline"
+              size="touch"
+              onClick={() => setIsFullscreen(false)}
+              aria-label="Exit full-screen display"
+            >
+              <Minimize2 className="h-4 w-4" />
+              <span>Exit Full Screen</span>
+            </Button>
+          </div>
+
+          <div className="my-auto py-8 text-center" aria-live="polite" aria-atomic="true">
+            <p
+              className={cn(
+                'mx-auto max-w-5xl font-heading font-extrabold leading-tight tracking-tight break-words',
+                hasGesture
+                  ? 'text-5xl sm:text-7xl md:text-8xl text-foreground'
+                  : 'text-3xl sm:text-4xl font-semibold text-muted-foreground'
+              )}
+            >
+              {hasGesture ? gesture.label : 'Ready to speak'}
+            </p>
+            {speechError && (
+              <p role="status" className="mx-auto mt-6 max-w-2xl text-sm text-warning-foreground">
+                {speechError}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 border-t border-border pt-6">
+            {speechSupported && (
+              isSpeaking ? (
+                <Button variant="outline" size="xl" onClick={onStop} className="min-w-[140px] border-primary/40 text-primary-text">
+                  <VolumeX className="h-5 w-5" />
+                  <span>Stop</span>
+                </Button>
+              ) : (
+                <Button variant="default" size="xl" onClick={handleSpeakClick} disabled={!hasGesture} className="min-w-[140px]">
+                  {hasSpokenCurrent ? <RotateCcw className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+                  <span>{hasSpokenCurrent ? 'Replay' : 'Speak'}</span>
+                </Button>
+              )
+            )}
+            <Button variant="outline" size="xl" onClick={handleCopy} disabled={!hasGesture} className="min-w-[140px]">
+              {copied ? <Check className="h-5 w-5 text-success" /> : <Copy className="h-5 w-5" />}
+              <span>{copied ? 'Copied' : 'Copy'}</span>
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

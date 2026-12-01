@@ -1,5 +1,5 @@
-// Firebase integration — not active in Phase 1 (simulated data only).
-// Uncomment and configure when hardware integration is ready.
+// Optional Firebase Realtime Database stub — NOT active in Phase 2 / 2.5.
+// Phase 2 uses Firebase Hosting only; Phase 3 prioritizes direct ESP32 Web Bluetooth (BLE).
 
 /*
 import { initializeApp } from 'firebase/app';
