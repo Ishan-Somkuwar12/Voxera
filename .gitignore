@@ -1,0 +1,60 @@
+# ── Dependencies ─────────────────────────────────────────────────────────────
+node_modules/
+.pnpm-store/
+
+# ── Build output & caches ─────────────────────────────────────────────────────
+dist/
+dist-ssr/
+build/
+out/
+.vite/
+*.tsbuildinfo
+.pio/
+
+# ── Environment, Firebase & secrets ───────────────────────────────────────────
+.env
+.env.*
+!.env.example
+.firebase/
+*.pem
+*.p12
+*.pfx
+*.key
+*.secret
+credentials.json
+*credentials*.json
+service-account*.json
+firebase-adminsdk*.json
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+firebase-debug*.log
+
+# ── OS / Editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ── Misc tooling ──────────────────────────────────────────────────────────────
+.cache/
+*.local
+.eslintcache
+.stylelintcache
+
+# ── Stale / accidental nested repositories & scaffolding artefacts ─────────────
+/Voxera/
+/cVoxerawebsite/
