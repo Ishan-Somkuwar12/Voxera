@@ -239,16 +239,10 @@ Contributions covering UI accessibility, calibration tooling, automated tests, h
 
 ## Contributors & Acknowledgements
 
-Verified team roles from the exhibition build (`website/src/components/layout/TeamFooter.tsx`):
+Voxera was developed collaboratively by the **Voxera Team** as a first-year engineering project.
 
-| Team Member | Role | Focus Area |
-|---|---|---|
-| **Ishan Somkuwar** | Technical Head | System Architecture, Web Bluetooth BLE & Full-Stack Integration |
-| **Kaustubh Varma** | Embedded Systems Lead | ESP32 Firmware, BLE GATT Protocol & Gesture Classification |
-| **Aman Shaikh** | Hardware & Sensor Architect | 5-Finger Flex Sensor Circuitry & ADC Calibration Design |
-| **Krishna Yadav** | Integration & QA Engineer | Smart Glove Prototyping, Live Hardware Testing & Reliability |
-
-*(Additional contributor links or GitHub handles can be added once supplied by each team member.)*
+- **Project Development:** Wearable prototype integration, sensor testing, firmware experimentation, and interface design were carried out collaboratively by the **Voxera Team**.
+- **Repository Maintainer:** [Ishan Somkuwar](https://github.com/Ishan-Somkuwar12) (`@Ishan-Somkuwar12`)
 
 ---
 

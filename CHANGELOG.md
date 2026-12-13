@@ -2,6 +2,12 @@
 
 All notable changes to Voxera are documented in this file based on verified repository history and post-exhibition updates.
 
+## [1.0.1] — Privacy & Attribution Cleanup
+
+### Changed
+- Replaced individual team member cards and personal attribution in `TeamFooter.tsx` and documentation with collective acknowledgment of the Voxera Team (`"Voxera was developed collaboratively as a first-year engineering project."`).
+- Designated repository maintainer attribution explicitly without exposing teammate personal information.
+
 ## [1.0.0] — Exhibition Prototype (Final Software Baseline)
 
 > Note: Physical hardware was submitted to the college following the exhibition. Software verification (`oxlint`, `tsc -b`, automated Node unit/mock-BLE tests, production Vite bundle, and live Firebase Hosting UI verification) completed; post-exhibition hardware-in-the-loop verification could not be repeated without physical glove access.
