@@ -17,6 +17,7 @@ const badgeVariants = cva(
         success: 'border-success/25 bg-success/10 text-success',
         warning: 'border-warning/35 bg-warning/10 text-warning-foreground',
         manual: 'border-transparent bg-primary/10 text-primary-text',
+        bleTest: 'border-primary/40 bg-accent text-primary-text',
         simulated: 'border-dashed border-warning/45 bg-warning/10 text-warning-foreground',
         live: 'border-success/30 bg-success/10 text-success',
       },

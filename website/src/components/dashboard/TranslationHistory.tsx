@@ -1,4 +1,4 @@
-import { Trash2, Cpu, FlaskConical, Keyboard, Volume2 } from 'lucide-react';
+import { Trash2, Cpu, FlaskConical, Keyboard, Volume2, Bluetooth } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Tooltip } from '../ui/Tooltip';
 import { cn } from '../../lib/utils';
@@ -22,6 +22,9 @@ function timeAgo(date: Date): string {
 function SourceIcon({ source }: { source: TranslationHistoryItem['source'] }) {
   if (source === 'device') {
     return <Cpu className="h-3.5 w-3.5 shrink-0 text-success" aria-label="Live device" />;
+  }
+  if (source === 'ble-test') {
+    return <Bluetooth className="h-3.5 w-3.5 shrink-0 text-primary-text" aria-label="BLE connection test" />;
   }
   if (source === 'simulated') {
     return <FlaskConical className="h-3.5 w-3.5 shrink-0 text-warning-foreground" aria-label="Simulated" />;
@@ -78,11 +81,13 @@ export function TranslationHistory({
                   <p className="text-[11px] text-muted-foreground">
                     {item.source === 'device'
                       ? 'Live'
-                      : item.source === 'simulated'
-                        ? 'Simulated'
-                        : 'Manual'}
+                      : item.source === 'ble-test'
+                        ? 'BLE Connection Test'
+                        : item.source === 'simulated'
+                          ? 'Simulated'
+                          : 'Manual'}
                     {showConfidence &&
-                      item.source !== 'manual' &&
+                      (item.source === 'device' || item.source === 'simulated') &&
                       item.confidence !== undefined &&
                       ` · ${Math.round(item.confidence * 100)}%${item.source === 'simulated' ? ' (mock)' : ''}`}
                   </p>

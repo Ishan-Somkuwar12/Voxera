@@ -1,4 +1,4 @@
-import { Wifi, WifiOff, Moon, Sun, BatteryLow, BatteryMedium, BatteryFull } from 'lucide-react';
+import { Bluetooth, AlertTriangle, Moon, Sun, Sparkles } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Tooltip } from '../ui/Tooltip';
 import { cn } from '../../lib/utils';
@@ -8,6 +8,12 @@ interface HeaderProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   deviceStatus: DeviceStatus;
+  isBleSupported: boolean;
+  bleSupportReason?: string;
+  onConnect?: () => void;
+  demoEnabled?: boolean;
+  demoActive?: boolean;
+  onToggleDemo?: () => void;
   mode: WorkspaceMode;
   onModeChange: (mode: WorkspaceMode) => void;
 }
@@ -30,12 +36,6 @@ function VoxeraMark() {
       />
     </svg>
   );
-}
-
-function BatteryIcon({ level }: { level: number }) {
-  if (level <= 20) return <BatteryLow className="h-3.5 w-3.5 text-urgent-text" />;
-  if (level <= 60) return <BatteryMedium className="h-3.5 w-3.5 text-warning-foreground" />;
-  return <BatteryFull className="h-3.5 w-3.5 text-success" />;
 }
 
 function ModeSwitcher({
@@ -88,7 +88,64 @@ function ModeSwitcher({
   );
 }
 
-export function Header({ theme, onToggleTheme, deviceStatus, mode, onModeChange }: HeaderProps) {
+export function Header({
+  theme,
+  onToggleTheme,
+  deviceStatus,
+  isBleSupported,
+  bleSupportReason,
+  onConnect,
+  demoEnabled = true,
+  demoActive = false,
+  onToggleDemo,
+  mode,
+  onModeChange,
+}: HeaderProps) {
+  const isConnected = deviceStatus.connected;
+  const isConnecting = deviceStatus.connectionState === 'connecting';
+  const hasError =
+    deviceStatus.connectionState === 'error' || Boolean(deviceStatus.unexpectedDisconnect);
+
+  const pillLabel = isConnected
+    ? 'Connected'
+    : isConnecting
+      ? 'Connecting…'
+      : deviceStatus.unexpectedDisconnect
+        ? 'Lost Link'
+        : hasError
+          ? 'BLE Error'
+          : !isBleSupported
+            ? 'BLE Unsupported'
+            : 'Connect Glove';
+
+  const pillTooltip = isConnected
+    ? `${deviceStatus.deviceName ?? 'Voxera-Glove'} · Connected (open Diagnostics)`
+    : isConnecting
+      ? 'Pairing with Voxera-Glove over Web Bluetooth…'
+      : hasError
+        ? `${deviceStatus.connectionError ?? 'Bluetooth connection error'} — open Diagnostics`
+        : !isBleSupported
+          ? `${bleSupportReason ?? 'Web Bluetooth is unavailable in this browser'} — open Diagnostics`
+          : 'Pair Voxera-Glove via Web Bluetooth';
+
+  const pillTone = isConnected
+    ? 'border-success/30 bg-success/10 text-success'
+    : isConnecting
+      ? 'border-primary/40 bg-accent text-primary-text'
+      : hasError
+        ? 'border-urgent/30 bg-urgent/10 text-urgent-text'
+        : !isBleSupported
+          ? 'border-warning/40 bg-warning/10 text-warning-foreground'
+          : 'border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-accent';
+
+  const handleStatusClick = () => {
+    if (!isConnected && !isConnecting && !hasError && isBleSupported && onConnect) {
+      onConnect();
+      return;
+    }
+    onModeChange('diagnostics');
+  };
+
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card">
       <div className="mx-auto flex max-w-screen-xl flex-col gap-2 px-4 py-2 md:h-14 md:flex-row md:items-center md:justify-between md:px-6 md:py-0">
@@ -108,19 +165,40 @@ export function Header({ theme, onToggleTheme, deviceStatus, mode, onModeChange 
 
           {/* Mobile status + theme controls */}
           <div className="flex items-center gap-1.5 md:hidden">
+            {!isConnected && demoEnabled && onToggleDemo && (
+              <button
+                type="button"
+                onClick={onToggleDemo}
+                aria-pressed={demoActive}
+                aria-label={demoActive ? 'Stop Demo Mode' : 'Launch Demo Mode'}
+                className={cn(
+                  'inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                  demoActive
+                    ? 'border-warning/45 bg-warning/15 text-warning-foreground'
+                    : 'border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-accent'
+                )}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{demoActive ? 'Demo On' : 'Demo'}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => onModeChange(mode === 'communication' ? 'diagnostics' : 'communication')}
+              disabled={isConnecting}
+              onClick={handleStatusClick}
               className={cn(
-                'inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
-                deviceStatus.connected
-                  ? 'border-success/30 bg-success/10 text-success'
-                  : 'border-border bg-muted/50 text-muted-foreground'
+                'inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                pillTone
               )}
-              aria-label={deviceStatus.connected ? 'Glove connected' : 'No device connected'}
+              aria-label={pillTooltip}
             >
-              {deviceStatus.connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-              <span>{deviceStatus.connected ? 'Connected' : 'No Device'}</span>
+              {hasError || !isBleSupported ? (
+                <AlertTriangle className="h-3.5 w-3.5" />
+              ) : (
+                <Bluetooth className="h-3.5 w-3.5" />
+              )}
+              <span>{pillLabel}</span>
             </button>
 
             <Button
@@ -139,46 +217,57 @@ export function Header({ theme, onToggleTheme, deviceStatus, mode, onModeChange 
 
         {/* Desktop status + theme controls */}
         <div className="hidden items-center gap-2 md:flex">
-          <Tooltip
-            content={
-              deviceStatus.connected
-                ? `${deviceStatus.deviceName ?? 'ESP32 Glove'} · Connected`
-                : 'No glove connected — click for Diagnostics'
-            }
-            side="bottom"
-          >
+          {!isConnected && demoEnabled && onToggleDemo && (
+            <Tooltip
+              content={
+                demoActive
+                  ? 'Demo Mode active — click to hide simulated glove controls'
+                  : 'Launch Demo Mode to simulate glove gestures and test voice output'
+              }
+              side="bottom"
+            >
+              <button
+                type="button"
+                onClick={onToggleDemo}
+                aria-pressed={demoActive}
+                aria-label={demoActive ? 'Stop Demo Mode' : 'Launch Demo Mode'}
+                className={cn(
+                  'inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                  demoActive
+                    ? 'border-warning/45 bg-warning/15 text-warning-foreground'
+                    : 'border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-accent'
+                )}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{demoActive ? 'Demo Mode On' : 'Demo Mode'}</span>
+              </button>
+            </Tooltip>
+          )}
+
+          <Tooltip content={pillTooltip} side="bottom">
             <button
               type="button"
-              onClick={() => onModeChange('diagnostics')}
+              disabled={isConnecting}
+              onClick={handleStatusClick}
               className={cn(
                 'inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                deviceStatus.connected
-                  ? 'border-success/30 bg-success/10 text-success'
-                  : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
+                pillTone
               )}
-              aria-label={deviceStatus.connected ? 'Glove connected, open diagnostics' : 'No device connected, open diagnostics'}
+              aria-label={pillTooltip}
             >
-              {deviceStatus.connected ? (
-                <>
-                  <Wifi className="h-3.5 w-3.5" />
-                  <span>Connected</span>
-                  {deviceStatus.batteryLevel !== undefined && (
-                    <span className="flex items-center gap-0.5 tabular">
-                      <BatteryIcon level={deviceStatus.batteryLevel} />
-                      {deviceStatus.batteryLevel}%
-                    </span>
-                  )}
-                </>
+              {hasError || !isBleSupported ? (
+                <AlertTriangle className="h-3.5 w-3.5" />
               ) : (
-                <>
-                  <WifiOff className="h-3.5 w-3.5" />
-                  <span>No Device</span>
-                </>
+                <Bluetooth className="h-3.5 w-3.5" />
               )}
+              <span>{pillLabel}</span>
             </button>
           </Tooltip>
 
-          <Tooltip content={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} side="bottom">
+          <Tooltip
+            content={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            side="bottom"
+          >
             <Button
               variant="ghost"
               size="icon-touch"

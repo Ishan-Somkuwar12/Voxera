@@ -1,11 +1,21 @@
 import React from 'react';
-import { Volume2, Gauge, Languages, Mic, Eye, MessageSquare, Sparkles, Bell, FlaskConical, Play, AlertCircle } from 'lucide-react';
+import {
+  Volume2,
+  Gauge,
+  Languages,
+  Mic,
+  Eye,
+  MessageSquare,
+  Bell,
+  FlaskConical,
+  Play,
+  AlertCircle,
+} from 'lucide-react';
 import { Slider } from '../ui/Slider';
 import { Select } from '../ui/Select';
 import { Switch } from '../ui/Switch';
-import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
-import { LANGUAGE_OPTIONS, ELEVENLABS_PRESET_VOICES } from '../../lib/constants';
+import { LANGUAGE_OPTIONS } from '../../lib/constants';
 import type { AppSettings } from '../../types';
 
 interface VoiceSettingsProps {
@@ -45,6 +55,12 @@ function SettingRow({
   );
 }
 
+const ENGINE_OPTIONS = [
+  { value: 'hybrid', label: 'Hybrid: Built-in Voice + Web Speech (Recommended)' },
+  { value: 'audio', label: 'Built-in Neural Voice Audio Only' },
+  { value: 'webspeech', label: 'Browser Web Speech API (with Audio Fallback)' },
+] as const;
+
 export function VoiceSettingsPanel({
   settings,
   availableVoices = [],
@@ -55,12 +71,7 @@ export function VoiceSettingsPanel({
   onTestVoice,
 }: VoiceSettingsProps) {
   const { voice, showConfidence, phraseBuilderMode, audioFeedback, demoMode } = settings;
-  const isElevenLabs = voice.engine === 'elevenlabs';
-
-  const ENGINE_OPTIONS = [
-    { value: 'webspeech', label: 'Web Speech API (Browser)' },
-    { value: 'elevenlabs', label: 'ElevenLabs (API Key)' },
-  ] as const;
+  const activeEngine = voice.engine || 'hybrid';
 
   const langPrefix = voice.language.split('-')[0].toLowerCase();
   const filteredVoices = availableVoices.filter(v =>
@@ -76,15 +87,18 @@ export function VoiceSettingsPanel({
 
   return (
     <div className="max-h-72 space-y-4 overflow-y-auto scrollbar-thin pr-1">
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label
-            htmlFor="speech-engine"
-            className="flex items-center gap-1.5 text-xs font-medium text-foreground"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
-            <span>Speech Engine</span>
-          </label>
+      <div className="space-y-2 rounded-lg border border-border bg-muted/35 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-medium text-foreground">Voice Output Engine</p>
+            <p className="text-[11px] text-muted-foreground">
+              {activeEngine === 'hybrid'
+                ? 'Built-in Neural MP3 + Web Speech fallback'
+                : activeEngine === 'audio'
+                  ? 'Pre-rendered MP3 voices for reliable playback'
+                  : 'Browser native TTS with MP3 safety fallback'}
+            </p>
+          </div>
           {onTestVoice && (
             <Button
               variant="ghost"
@@ -98,91 +112,62 @@ export function VoiceSettingsPanel({
           )}
         </div>
         <Select
-          id="speech-engine"
-          aria-label="Speech Engine"
-          value={voice.engine}
-          onChange={e => onUpdateVoice({ engine: e.target.value as 'webspeech' | 'elevenlabs' })}
+          aria-label="Voice Output Engine"
+          value={activeEngine}
+          onChange={e =>
+            onUpdateVoice({
+              engine: e.target.value as AppSettings['voice']['engine'],
+            })
+          }
           options={ENGINE_OPTIONS}
         />
       </div>
 
-      {isElevenLabs && (
-        <div className="space-y-2.5 rounded-lg border border-dashed border-border bg-muted/35 p-3">
-          <p className="text-xs font-medium text-foreground">ElevenLabs Settings</p>
-          <div className="space-y-1">
-            <label htmlFor="elevenlabs-key" className="text-xs text-muted-foreground">
-              API Key
-            </label>
-            <Input
-              id="elevenlabs-key"
-              type="password"
-              placeholder="xi-api-key-…"
-              value={voice.elevenLabsApiKey ?? ''}
-              onChange={e => onUpdateVoice({ elevenLabsApiKey: e.target.value })}
-              autoComplete="off"
-            />
+      <div className="space-y-2.5">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="voice-language"
+            className="flex items-center gap-1.5 text-xs font-medium text-foreground"
+          >
+            <Languages className="h-3.5 w-3.5 text-muted-foreground" />
+            <span>Speech Language</span>
+          </label>
+          <Select
+            id="voice-language"
+            value={voice.language}
+            onChange={e => onUpdateVoice({ language: e.target.value, voiceURI: '' })}
+            options={LANGUAGE_OPTIONS}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Voice pronunciation accent only (does not translate text).
+          </p>
+        </div>
+
+        {(!hasAnyVoices || matchingVoicesCount === 0) && (
+          <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 p-2 text-xs text-warning-foreground">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {!hasAnyVoices
+                ? 'No browser speech voices detected. Displayed text still works normally.'
+                : `No local voice installed for ${voice.language}; fallback will be used if available.`}
+            </span>
           </div>
+        )}
+
+        {availableVoices.length > 0 && (
           <div className="space-y-1">
-            <label htmlFor="elevenlabs-voice" className="text-xs text-muted-foreground">
-              Voice Preset
+            <label htmlFor="voice-uri" className="text-xs text-muted-foreground">
+              System Voice
             </label>
             <Select
-              id="elevenlabs-voice"
-              value={voice.elevenLabsVoiceId ?? ''}
-              onChange={e => onUpdateVoice({ elevenLabsVoiceId: e.target.value })}
-              options={ELEVENLABS_PRESET_VOICES.map(v => ({ value: v.id, label: v.name }))}
+              id="voice-uri"
+              value={voice.voiceURI ?? ''}
+              onChange={e => onUpdateVoice({ voiceURI: e.target.value })}
+              options={voiceChoices}
             />
           </div>
-        </div>
-      )}
-
-      {!isElevenLabs && (
-        <div className="space-y-2.5">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="voice-language"
-              className="flex items-center gap-1.5 text-xs font-medium text-foreground"
-            >
-              <Languages className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>Speech Language</span>
-            </label>
-            <Select
-              id="voice-language"
-              value={voice.language}
-              onChange={e => onUpdateVoice({ language: e.target.value, voiceURI: '' })}
-              options={LANGUAGE_OPTIONS}
-            />
-            <p className="text-[11px] text-muted-foreground">
-              Voice pronunciation accent only (does not translate text).
-            </p>
-          </div>
-
-          {(!hasAnyVoices || matchingVoicesCount === 0) && (
-            <div className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 p-2 text-xs text-warning-foreground">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                {!hasAnyVoices
-                  ? 'No browser speech voices detected. Displayed text still works normally.'
-                  : `No local voice installed for ${voice.language}; fallback will be used if available.`}
-              </span>
-            </div>
-          )}
-
-          {availableVoices.length > 0 && (
-            <div className="space-y-1">
-              <label htmlFor="voice-uri" className="text-xs text-muted-foreground">
-                System Voice
-              </label>
-              <Select
-                id="voice-uri"
-                value={voice.voiceURI ?? ''}
-                onChange={e => onUpdateVoice({ voiceURI: e.target.value })}
-                options={voiceChoices}
-              />
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -218,9 +203,14 @@ export function VoiceSettingsPanel({
           max={1}
           step={0.05}
         />
+        {voice.volume === 0 && (
+          <p className="text-[11px] font-medium text-warning-foreground">
+            Speech Volume is muted (0%). Raise this slider to hear voice output.
+          </p>
+        )}
       </div>
 
-      <div className="border-t border-border pt-3 space-y-3">
+      <div className="space-y-3 border-t border-border pt-3">
         <SettingRow
           icon={Mic}
           label="Auto-speak"

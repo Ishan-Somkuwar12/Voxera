@@ -93,7 +93,7 @@ export function GestureLibrary({ onTestGesture }: GestureLibraryProps) {
       <div className="flex items-start gap-2 rounded-lg bg-muted/50 p-2.5 text-xs leading-snug text-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-text" />
         <p>
-          Single-glove reference (5 flex + MPU6050). Gestures are not yet hardware-validated and do not represent full ISL/ASL coverage.
+          Single-glove flex-sensor reference (5 fingers). Gestures are not yet hardware-validated and do not represent full ISL/ASL coverage.
         </p>
       </div>
 

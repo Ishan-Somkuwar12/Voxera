@@ -44,11 +44,20 @@ function SpeakingWaveform() {
   );
 }
 
-function SourceBadge({ source }: { source: GestureReading['source'] }) {
-  if (source === 'device') {
-    return <Badge variant="live">Live</Badge>;
+function SourceBadge({ gesture }: { gesture: GestureReading }) {
+  if (gesture.source === 'device') {
+    if (gesture.gestureKind === 'neutral') {
+      return <Badge variant="muted">Neutral · {gesture.rawPayload ?? 'G:0'}</Badge>;
+    }
+    if (gesture.gestureKind === 'unknown') {
+      return <Badge variant="warning">Unrecognized · {gesture.rawPayload ?? 'G:X'}</Badge>;
+    }
+    return <Badge variant="live">ESP32 Live</Badge>;
   }
-  if (source === 'simulated') {
+  if (gesture.source === 'ble-test') {
+    return <Badge variant="bleTest">BLE Connection Test</Badge>;
+  }
+  if (gesture.source === 'simulated') {
     return <Badge variant="simulated">Simulated</Badge>;
   }
   return <Badge variant="manual">Manual</Badge>;
@@ -201,7 +210,7 @@ export function TranslationDisplay({
               <span className="text-xs font-medium text-muted-foreground">
                 Current message
               </span>
-              {hasGesture && <SourceBadge source={gesture.source} />}
+              {hasGesture && <SourceBadge gesture={gesture} />}
             </div>
 
             {hasGesture && (
@@ -237,7 +246,31 @@ export function TranslationDisplay({
               </p>
             )}
 
-            {/* Live device metrics (hardware only) or subtle mock note when simulated */}
+            {/* BLE connection-test notice, live device metrics, or simulated mock note */}
+            {hasGesture && gesture.source === 'ble-test' && (
+              <p className="mt-2.5 text-xs text-muted-foreground">
+                BLE connection verified ({gesture.rawPayload ?? 'TEST:HELLO'}). Diagnostic handshake only — not a recognized physical gesture.
+              </p>
+            )}
+
+            {hasGesture && gesture.source === 'device' && gesture.gestureKind === 'neutral' && (
+              <p className="mt-2.5 text-xs text-muted-foreground">
+                Neutral hand position ({gesture.rawPayload ?? 'G:0'}) — duplicate protection reset; auto-speak skipped.
+              </p>
+            )}
+
+            {hasGesture && gesture.source === 'device' && gesture.gestureKind === 'unknown' && (
+              <p className="mt-2.5 text-xs text-muted-foreground">
+                Posture outside calibrated thresholds ({gesture.rawPayload ?? 'G:X'}) — speech suppressed until a valid gesture is recognized.
+              </p>
+            )}
+
+            {hasGesture && gesture.source === 'device' && gesture.gestureKind !== 'neutral' && gesture.gestureKind !== 'unknown' && gesture.rawPayload && (
+              <p className="mt-2.5 text-xs text-muted-foreground">
+                ESP32 recognized gesture ({gesture.rawPayload}).
+              </p>
+            )}
+
             {hasGesture && gesture.source === 'device' && showConfidence && gesture.confidence !== undefined && (
               <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular">
                 <span>{Math.round(gesture.confidence * 100)}% confidence</span>
@@ -294,7 +327,7 @@ export function TranslationDisplay({
               <span className="font-heading text-sm font-bold text-foreground">
                 Voxera SignSpeak
               </span>
-              {hasGesture && <SourceBadge source={gesture.source} />}
+              {hasGesture && <SourceBadge gesture={gesture} />}
             </div>
             <Button
               variant="outline"

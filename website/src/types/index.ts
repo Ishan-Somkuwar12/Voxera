@@ -1,4 +1,4 @@
-export type DataSource = 'manual' | 'simulated' | 'device';
+export type DataSource = 'manual' | 'simulated' | 'ble-test' | 'device';
 
 export type WorkspaceMode = 'communication' | 'diagnostics';
 
@@ -8,18 +8,36 @@ export type CalibrationStatus = 'uncalibrated' | 'calibrated';
 
 export type HardwareSupportTier = 'primary-target' | 'experimental' | 'planned';
 
+export type BleGestureKind = 'neutral' | 'gesture' | 'unknown';
+
 export interface FingerSensors {
-  thumb: number; // 0 - 100%
+  thumb: number;
   index: number;
   middle: number;
   ring: number;
   pinky: number;
 }
 
-export interface IMUReading {
-  pitch: number; // degrees
-  roll: number;
-  yaw: number;
+export interface BleMessageRecord {
+  raw: string;
+  receivedAt: Date;
+  kind: 'connection-test' | 'gesture' | 'flex-telemetry' | 'malformed';
+}
+
+export interface BleGestureRecord {
+  code: string;
+  label: string;
+  kind: BleGestureKind;
+  receivedAt: Date;
+}
+
+export interface BlePacketLogEntry {
+  id: string;
+  timestamp: Date;
+  transport: 'notify' | 'read';
+  raw: string;
+  summary: string;
+  ok: boolean;
 }
 
 export interface GestureReading {
@@ -29,6 +47,9 @@ export interface GestureReading {
   timestamp: Date;
   source: DataSource;
   latencyMs?: number;
+  rawPayload?: string;
+  shouldAutoSpeak?: boolean;
+  gestureKind?: BleGestureKind;
 }
 
 export interface TranslationHistoryItem {
@@ -38,21 +59,27 @@ export interface TranslationHistoryItem {
   timestamp: Date;
   source: DataSource;
   latencyMs?: number;
+  rawPayload?: string;
 }
 
 export interface DeviceStatus {
   connected: boolean;
   connectionState: ConnectionState;
   connectionError?: string | null;
+  bleProtocolError?: string | null;
+  unexpectedDisconnect?: boolean;
+  canReconnect?: boolean;
   deviceName?: string;
-  batteryLevel?: number;
-  signalStrength?: number;
-  packetRate?: number;
   calibrationStatus: CalibrationStatus;
   telemetrySource: 'none' | 'simulated' | 'device';
   lastSeen?: Date;
+  lastTelemetryAt?: Date;
+  bleNotificationCount: number;
+  lastBleMessage?: BleMessageRecord | null;
+  lastGesturePacket?: BleGestureRecord | null;
   fingerSensors?: FingerSensors;
-  imu?: IMUReading;
+  rawFlexAdc?: FingerSensors;
+  snappedFlexAdc?: FingerSensors;
 }
 
 export interface VoiceSettings {
@@ -62,12 +89,18 @@ export interface VoiceSettings {
   pitch?: number;
   volume: number;
   autoSpeak: boolean;
-  engine: 'webspeech' | 'elevenlabs';
-  elevenLabsApiKey?: string;
-  elevenLabsVoiceId?: string;
+  engine: 'hybrid' | 'webspeech' | 'audio';
+}
+
+export interface SpeechLogEntry {
+  id: string;
+  timestamp: Date;
+  level: 'info' | 'warn' | 'error';
+  message: string;
 }
 
 export interface AppSettings {
+  settingsVersion?: number;
   voice: VoiceSettings;
   showConfidence: boolean;
   demoMode: boolean;
