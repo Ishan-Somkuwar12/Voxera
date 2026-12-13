@@ -55,6 +55,12 @@ desktop.ini
 .eslintcache
 .stylelintcache
 
+# ── Exported archives & scratch debugging artifacts ───────────────────────────
+/exports/
+*.zip
+*.tar.gz
+*.tgz
+
 # ── Stale / accidental nested repositories & scaffolding artefacts ─────────────
 /Voxera/
 /cVoxerawebsite/
