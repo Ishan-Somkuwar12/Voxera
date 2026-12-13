@@ -1,0 +1,41 @@
+name: Feature Request
+description: Propose an improvement, dataset experiment, ML enhancement, or accessibility refinement for Voxera.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Target Area / Roadmap Phase
+      options:
+        - Website UI / Accessibility (V2)
+        - Calibration & Gesture Mapping (V2)
+        - Data Collection & Machine Learning Pipeline (V3)
+        - Hardware / Firmware Contribution
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What user need, assistive scenario, or technical limitation does this address?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Outline how this feature should behave cleanly without breaking existing functionality.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: verification
+    attributes:
+      label: Scope Acknowledgment
+      options:
+        - label: I understand this repository currently represents the V1 college exhibition software prototype without physical glove access.
+          required: false
