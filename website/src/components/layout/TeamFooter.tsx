@@ -39,7 +39,15 @@ export function TeamFooter() {
               </a>
             </p>
             <p className="mt-0.5 text-[11px]">
-              ESP32 BLE + Web Bluetooth + Web Speech API
+              ESP32 BLE + Web Bluetooth + Web Speech API ·{' '}
+              <a
+                href="/THIRD_PARTY_NOTICES.txt"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline-offset-2 hover:text-primary-text hover:underline"
+              >
+                Third-Party Notices
+              </a>
             </p>
           </div>
         </div>

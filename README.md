@@ -167,6 +167,8 @@ Voxera/
 
 ## Local Development & Testing
 
+**Windows (PowerShell):**
+
 ```powershell
 # Windows PowerShell only if script execution policy blocks pnpm wrappers:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
@@ -176,16 +178,26 @@ pnpm install --frozen-lockfile
 pnpm dev         # http://localhost:5173
 ```
 
+**Linux / macOS:**
+
+```bash
+cd website
+pnpm install --frozen-lockfile
+pnpm dev         # http://localhost:5173
+```
+
+> **Linux Testing Note:** On Linux, open-source Chromium relies on `speech-dispatcher` with a local synthesizer (such as `espeak-ng`, and `--enable-speech-dispatcher` on certain builds) to expose offline voices via `window.speechSynthesis`, whereas Chrome may also offer online voices. Linux Web Bluetooth depends on BlueZ (`5.41+`, `5.43+` recommended) and browser packaging permissions (sandboxed Snap/Flatpak installs or some Chromium flags may need extra setup). Linux desktop speech and hardware Bluetooth checks have **not** been tested directly in this release.
+
 Run verification checks inside `website/`:
 
-```powershell
+```bash
 pnpm lint        # oxlint across src/
 pnpm typecheck   # tsc -b
-pnpm test        # Automated BLE parser, snap calibration & speech voice tests
+pnpm test        # Automated BLE parser, snap calibration & speech unit tests
 pnpm build       # Production bundle -> dist/
 ```
 
-See [`Docs/SETUP.md`](./Docs/SETUP.md) for Firebase Hosting deployment instructions and [`Docs/TROUBLESHOOTING.md`](./Docs/TROUBLESHOOTING.md) for common fixes.
+See [`Docs/SETUP.md`](./Docs/SETUP.md) for full Linux/Windows setup and Firebase Hosting deployment instructions and [`Docs/TROUBLESHOOTING.md`](./Docs/TROUBLESHOOTING.md) for common fixes.
 
 ---
 
@@ -211,8 +223,10 @@ The original Arduino IDE sketch is not stored in this repository because the ass
 | Feature | Desktop Chrome / Edge | Android Chrome | Firefox / Safari / iOS |
 |---|---|---|---|
 | Web Bluetooth (`Connect Glove`) | Supported (`https://` / `localhost`) | Supported (`https://`) | Not supported (shows non-blocking warning) |
-| Web Speech API Voice Output | Supported | Supported | Supported (OS/audio unlock dependent) |
+| Web Speech API Voice Output | Browser & OS voice dependent | Browser & OS voice dependent | Click-triggered where OS voices exist; background loops may be blocked |
 | Demo Mode, Quick Phrases & Builder | Supported | Supported | Supported |
+
+> **Speech & Testing Status Note:** Speech output depends entirely on the browser's **Web Speech API** (`window.speechSynthesis`) and installed system voices; voice availability, offline behavior, and sound quality vary across browsers and operating systems. Cross-browser and Linux compatibility entries above reflect documented browser platform behavior and have **not** been hardware- or cross-OS-verified beyond Windows desktop Chromium DOM checks and Ubuntu CI build/unit-test runs. Displayed text and diagnostics remain unaffected if speech synthesis is unavailable.
 
 ---
 
@@ -252,4 +266,4 @@ Voxera was developed collaboratively by the **Voxera Team** as a first-year engi
 
 ## License
 
-This project is licensed under the **[MIT License](./LICENSE)** (`Copyright (c) 2026 Ishan Somkuwar and Voxera Contributors`). See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for third-party library, font, and template license notices.
+This project is licensed under the **[MIT License](./LICENSE)** (`Copyright (c) 2026 Ishan Somkuwar and Voxera Contributors`). See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for source/bundle third-party attributions, or view the live bundled runtime notices served alongside the deployed website at [https://voxera-494d7.web.app/THIRD_PARTY_NOTICES.txt](https://voxera-494d7.web.app/THIRD_PARTY_NOTICES.txt).
