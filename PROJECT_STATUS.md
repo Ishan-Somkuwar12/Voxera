@@ -21,7 +21,7 @@ Voxera pairs an ESP32 wearable glove concept with the **SignSpeak** web interfac
 
 **Frontend & Hosting Stack (`website/`):**
 - React `^19.3.1`, TypeScript `~7.0.2`, Vite `^8.3.6`, Tailwind CSS `^3.4.19`, Radix UI primitives, Lucide React
-- Voice Engine: Hybrid pre-rendered MP3 audio (`website/public/audio/*.mp3`) + browser-native Web Speech API (`window.speechSynthesis`) — ElevenLabs removed completely
+- Voice Engine: Browser-native Web Speech API (`window.speechSynthesis` + `SpeechSynthesisUtterance`, with autoplay unlock and watchdog fallback) — zero paid APIs or unverified third-party `.mp3` clips
 - Hosting: Static SPA on Firebase Hosting (`website/firebase.json`, `website/.firebaserc`, free Spark plan); `website/src/services/firebase.ts` remains an inactive commented-out stub (`export {};`)
 
 ---
@@ -33,7 +33,7 @@ Voxera pairs an ESP32 wearable glove concept with the **SignSpeak** web interfac
   - `TEST:HELLO` connection check, disconnect / unexpected drop detection, one-click `reconnect()`, and browser compatibility warnings.
 - **Snap-to-Value Pipeline (`SNAP_GESTURE_CONFIG` & `stepSnapGestureTracker`):**
   - Strict hexadecimal 12-bit telemetry parser (`/^F:([0-9A-Fa-f]{15})$/`), single-frame snapping via `bentBelow`, uniqueness table match (`tolerance = 100`), 3-packet consecutive stability requirement (`stabilityCount = 3`), neutral-first interlock (`G:0 ALL FINGERS STRAIGHT`), and duplicate/unknown (`G:X`) speech suppression.
-  - Updated `G:5` phrase and speech mapping across UI, BLE parser, and audio assets to **`THANK YOU`** (`thank-you.mp3`).
+  - Updated `G:5` phrase and speech mapping across UI and BLE parser to **`THANK YOU`**.
 - **Communication & Diagnostics Dashboard (`website/src/pages/Dashboard.tsx`):**
   - Displays live raw ADC values alongside separate snapped ADC readouts in `DeviceStatusCard` and `DiagnosticsPanel`.
   - Preserves Communication Mode, Phrase Builder, Quick Phrases, Enhanced Demo Mode (`1`–`5` & `G:1`–`G:5` presets), Light/Dark themes, and `TeamFooter`.
@@ -47,7 +47,7 @@ Voxera pairs an ESP32 wearable glove concept with the **SignSpeak** web interfac
 1. **Missing ESP32 Firmware File:** `Firmware/voxera_glove/voxera_glove.ino` is absent from the workspace after hardware submission (documented transparently in `Firmware/README.md`).
 2. **Hardware Verification Frozen:** Because the assembled glove was submitted to the college, physical end-to-end validation of the post-exhibition `SNAP_GESTURE_CONFIG` thresholds cannot be performed until hardware is rebuilt or returned.
 3. **Hardware Photos Unavailable:** No chassis or wiring photographs exist in the workspace (`Docs/assets/` contains live website screenshots only).
-4. **License Decision Pending:** No `LICENSE` file is committed yet pending explicit team approval between MIT and Apache 2.0.
+4. **Licensing & Notices:** Published under the [MIT License](./LICENSE) (`Copyright (c) 2026 Ishan Somkuwar and Voxera Contributors`) alongside [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
 ---
 

@@ -17,7 +17,7 @@ flowchart LR
     T --> D["Dashboard State<br/>src/pages/Dashboard.tsx"]
     M["Quick Phrases / Demo Mode<br/>Glove-Free Inputs"] --> D
     D --> UI["Communication & Diagnostics UI"]
-    D --> TTS["Hybrid Speech Engine<br/>MP3 Assets -> Web Speech Fallback<br/>src/hooks/useSpeech.ts"]
+    D --> TTS["Native Web Speech Engine<br/>window.speechSynthesis + Unlock<br/>src/hooks/useSpeech.ts"]
     E -. "Planned / Offline Glove Audio" .-> HW["DFPlayer Mini + Amp + Speaker"]
 ```
 
@@ -55,11 +55,10 @@ Built with **React 19**, **TypeScript**, **Vite 8**, **Tailwind CSS v3**, **Radi
 - **State Persistence:** Uses browser `localStorage` (`voxera-settings`, `voxera-history`, `signspeak-theme`).
 - **Source Provenance Badges:** Explicitly separates `ESP32 Live`, `Neutral · G:0`, `Unrecognized · G:X`, `BLE Connection Test`, `Simulated` (with mock-labeled metrics), and `Manual` inputs.
 
-### 6. Hybrid Voice Output Engine (`website/src/hooks/useSpeech.ts`)
-- **`hybrid` (default):** Matches normalized output phrases (and phrase-builder multi-word sequences) to pre-rendered `.mp3` assets in `website/public/audio/`, falling back seamlessly to browser `window.speechSynthesis` if an asset is missing or audio playback fails.
-- **`audio`:** Pre-rendered neural MP3 playback only.
-- **`webspeech`:** Native `SpeechSynthesisUtterance` first (scored local/natural voice selection via `resolveBestSpeechVoice`, watchdog timers for silent stalls, default-voice retry), with MP3 safety fallback.
-- Tracks user-gesture unlock state (`audioUnlocked`) with a non-blocking **Enable Voice Audio** banner so asynchronous BLE notifications can trigger audio smoothly under Chromium autoplay restrictions.
+### 6. Native Web Speech Output Engine (`website/src/hooks/useSpeech.ts`)
+- **Web Speech API (`window.speechSynthesis`):** Converts ALL-CAPS hardware phrase labels into natural sentence case (`toNaturalSpeechCase`), prefers installed local English OS voices via `resolveBestSpeechVoice()`, handles Chrome cancel settling, and runs timed watchdog retries (falling back to unconstrained browser default voices on synthesis stalls).
+- **Audio Recognition Chime:** Uses browser `AudioContext` (`AudioContext` / `webkitAudioContext`) cleanly with zero external audio files.
+- Tracks user-gesture unlock state (`audioUnlocked`) with a non-blocking **Enable Voice Audio** banner so asynchronous BLE notifications trigger speech smoothly under Chromium autoplay rules.
 
 ### 7. Hosting & Cloud Status
 - Hosted statically on **Firebase Hosting (Spark Free Plan)** via `website/firebase.json` (serving `website/dist` with SPA rewrites to `/index.html`).

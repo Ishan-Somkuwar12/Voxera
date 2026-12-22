@@ -35,7 +35,7 @@ Common setup, hardware integration, browser compatibility, and deployment issues
 ## 5. Voice Output Is Silent or Shows Synthesis Errors
 - **Browser Autoplay Block:** Browsers block speech on background BLE events before user interaction. Click **Enable Voice Audio** at the top or press any button/Demo key once.
 - **Missing OS TTS Voices (`synthesis-failed`):**
-  - Keep **Voice Output Engine** set to **`Hybrid: Built-in Voice + Web Speech`** (default). It uses pre-rendered `.mp3` assets in `website/public/audio/` for all standard phrases cleanly even when OS SAPI voices fail.
+  - Open **Settings → System Voice**, choose an installed local English OS voice (or **Automatic System Voice**), and confirm another language/voice pack is installed in Windows/macOS speech settings.
   - Check **Speech Volume** slider in **Settings** (`> 0%`) and **Auto-speak** switch (`On`).
   - Inspect **Diagnostics → Speech Engine Status** & **Speech Synthesis Log** for OS voice count, lock status, and exact error events.
 
@@ -50,7 +50,7 @@ Common setup, hardware integration, browser compatibility, and deployment issues
 
 ## 8. Firebase Hosting Deployment Issues
 - Run commands from `C:\Voxera\website` (where `firebase.json` and `.firebaserc` live).
-- Always run `pnpm build` first so `dist/` is fresh; stale caches or missing `.mp3` assets usually stem from skipped builds or unauthenticated sessions (`firebase.cmd login --reauth`).
+- Always run `pnpm build` first so `dist/` is fresh; stale caches or missing static files usually stem from skipped builds or unauthenticated sessions (`firebase.cmd login --reauth`).
 
 ## 9. Windows PowerShell Execution Policy Errors (`pnpm.ps1` / `firebase.ps1`)
 - If Windows blocks `.ps1` wrappers (`cannot be loaded because running scripts is disabled on this system`), run:

@@ -11,7 +11,7 @@ This roadmap separates **verified V1 software functionality** from **future hard
 - [x] Direct ESP32 Web Bluetooth client (`Voxera-Glove`, `a7d40001-...` / `a7d40002-...`, Read/Notify, disconnect/reconnect lifecycle)
 - [x] Configurable snap-to-value calibration (`SNAP_GESTURE_CONFIG`), 3-packet stability filtering, neutral (`G:0`) interlock, and 6 exhibition poses (`G:0`–`G:5`, `G:5 = THANK YOU`) + unknown (`G:X`) isolation
 - [x] Accessible SignSpeak communication & diagnostics dashboard (light/dark themes, keyboard & screen-reader live regions, Phrase Builder, Quick Phrases, Simulated Demo Mode)
-- [x] Hybrid voice output (`public/audio/*.mp3` + native `window.speechSynthesis` fallback and audio-unlock workflow)
+- [x] Browser-native Web Speech output (`window.speechSynthesis` local voice scoring, watchdog fallback, and autoplay unlock workflow)
 - [x] Firebase Hosting static deployment (`https://voxera-494d7.web.app`) and automated CI/unit tests (`oxlint`, `tsc -b`, `node:test`, `vite build`)
 
 **Hardware & Archival Gaps in V1:**

@@ -3,13 +3,13 @@
 [![Website CI](https://github.com/Ishan-Somkuwar12/Voxera/actions/workflows/ci.yml/badge.svg)](https://github.com/Ishan-Somkuwar12/Voxera/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live%20App-voxera--494d7.web.app-4F46E5)](https://voxera-494d7.web.app/)
 [![Version](https://img.shields.io/badge/Version-1.0.0%20Exhibition%20Prototype-0F766E)](./CHANGELOG.md)
-[![License](https://img.shields.io/badge/License-Pending%20Team%20Approval-64748B)](#license)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
 **Voxera (SignSpeak)** is a wearable sign-to-voice assistive communication prototype combining a 5-sensor ESP32 smart glove with a browser-based Web Bluetooth dashboard and speech output system.
 
 **Live Website:** [https://voxera-494d7.web.app](https://voxera-494d7.web.app)
 
-> **Post-Exhibition Hardware Notice:** The physical Voxera glove hardware was submitted to our college after the exhibition, and the final Arduino `.ino` sketch is not archived in this repository (see [`Firmware/README.md`](./Firmware/README.md)). All web application code, BLE protocol parsing, snap calibration, hybrid audio assets, and simulated demo workflows remain complete, tested at the software level, and usable in any modern browser without physical hardware.
+> **Post-Exhibition Hardware Notice:** The physical Voxera glove hardware was submitted to our college after the exhibition, and the final Arduino `.ino` sketch is not archived in this repository (see [`Firmware/README.md`](./Firmware/README.md)). All web application code, BLE protocol parsing, snap calibration, native Web Speech synthesis, and simulated demo workflows remain complete, tested at the software level, and usable in any modern browser without physical hardware.
 
 ---
 
@@ -28,7 +28,7 @@ Voxera lowers hardware complexity to an accessible, single-glove wearable powere
 - **Communication-First Interface:** High-contrast `aria-live="polite"` output, **Speak / Replay / Stop / Copy / Full-Screen** touch actions (`44px+`), **Phrase Builder** (`Undo`, `Clear`, `Copy`, `Speak Phrase`), and **Quick Phrases** + custom text entry usable without wearing the glove.
 - **Direct ESP32 Web Bluetooth BLE (`Voxera-Glove`):** User-initiated GATT pairing (`a7d40001-...` / `a7d40002-...`), UTF-8 payload decoding, automatic disconnect detection, one-click reconnect recovery, and browser compatibility warnings.
 - **Hex Telemetry & Snap-to-Value Stability Engine:** Decodes 15-hex-char 12-bit ADC frames (`F:%03X%03X%03X%03X%03X`), displays both raw ADC values and snapped values separately in Diagnostics, enforces 3-consecutive-packet stability, and requires returning to `ALL FINGERS STRAIGHT` (`G:0`) before triggering subsequent gestures.
-- **Hybrid Voice Output:** Pairs 25 pre-rendered English `.mp3` clips (`website/public/audio/`) with browser-native Web Speech API synthesis (`window.speechSynthesis`), autoplay unlock prompt, rate/volume controls, and diagnostic error logging without paid external API keys.
+- **Browser Web Speech Synthesis:** Uses the native Web Speech API (`window.speechSynthesis` + `SpeechSynthesisUtterance`) with English sentence-casing normalization, scored local OS voice selection, autoplay unlock handling, watchdog retry recovery, and diagnostic error logging without paid external APIs or third-party audio clips.
 - **Truthful Source Separation:** Explicitly labels `ESP32 Live`, `Neutral · G:0`, `Unrecognized · G:X`, `BLE Connection Test` (`TEST:HELLO`), `Simulated` (with mock-labeled metrics), and `Manual` inputs.
 - **Accessible Light & Dark Themes:** Neutral consumer surfaces with indigo accents, `Inter` & `Manrope` typography, keyboard navigation, and `prefers-reduced-motion` support.
 
@@ -60,7 +60,7 @@ flowchart LR
     SNAP --> TRACK["3x Stability + Neutral Gate<br/>useGestureData.ts"]
     TRACK --> UI["SignSpeak Dashboard<br/>Communication & Diagnostics"]
     DEMO["Quick Phrases / Demo Mode"] --> UI
-    UI --> TTS["Hybrid Voice Engine<br/>MP3 Assets -> Web Speech API"]
+    UI --> TTS["Native Web Speech Engine<br/>window.speechSynthesis + Unlock<br/>src/hooks/useSpeech.ts"]
     ESP -. "Onboard Audio Hardware" .-> DF["DFPlayer Mini + Amp + Speaker"]
 ```
 
@@ -88,7 +88,7 @@ Detailed architectural notes are available in [`Docs/ARCHITECTURE.md`](./Docs/AR
 |---|---|
 | Frontend | React 19, TypeScript 7, Vite 8, Tailwind CSS v3, Radix UI, Lucide React |
 | Hardware Link | Browser Web Bluetooth API (`navigator.bluetooth`), UTF-8 `TextDecoder` |
-| Speech Output | Local Neural MP3 clips (`public/audio/`) + Native Web Speech API (`window.speechSynthesis`) |
+| Speech Output | Native Browser Web Speech API (`window.speechSynthesis`) + Web Audio chime |
 | Hosting | Firebase Hosting (Spark free tier, `voxera-494d7`) |
 | Tooling & CI | pnpm 12, oxlint, Node `node:test`, GitHub Actions |
 
@@ -145,18 +145,22 @@ Voxera/
 ├── Firmware/
 │   └── README.md                   # Transparent status of missing .ino & confirmed hardware specs
 ├── website/
-│   ├── public/audio/               # 25 pre-rendered MP3 speech assets
+│   ├── public/
+│   │   ├── THIRD_PARTY_NOTICES.txt
+│   │   └── favicon.svg
 │   ├── src/                        # React + TypeScript SignSpeak web application
-│   ├── tests/                      # Automated BLE parser, snap logic & speech unit tests
+│   ├── tests/                      # Automated BLE parser, snap calibration & speech unit tests
 │   ├── firebase.json               # Firebase Hosting config (Spark free plan)
 │   ├── package.json
 │   └── pnpm-lock.yaml
 ├── CHANGELOG.md
 ├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md
+├── LICENSE
 ├── PROJECT_STATUS.md
 ├── README.md
-└── SECURITY.md
+├── SECURITY.md
+└── THIRD_PARTY_NOTICES.md
 ```
 
 ---
@@ -207,7 +211,7 @@ The original Arduino IDE sketch is not stored in this repository because the ass
 | Feature | Desktop Chrome / Edge | Android Chrome | Firefox / Safari / iOS |
 |---|---|---|---|
 | Web Bluetooth (`Connect Glove`) | Supported (`https://` / `localhost`) | Supported (`https://`) | Not supported (shows non-blocking warning) |
-| Hybrid Speech (MP3 + Web Speech) | Supported | Supported | Supported (OS/audio unlock dependent) |
+| Web Speech API Voice Output | Supported | Supported | Supported (OS/audio unlock dependent) |
 | Demo Mode, Quick Phrases & Builder | Supported | Supported | Supported |
 
 ---
@@ -248,4 +252,4 @@ Voxera was developed collaboratively by the **Voxera Team** as a first-year engi
 
 ## License
 
-**Pending Team Approval** — No `LICENSE` file has been applied yet. Once all team members confirm repository licensing rights, either **MIT** or **Apache 2.0** will be added cleanly at the repository root.
+This project is licensed under the **[MIT License](./LICENSE)** (`Copyright (c) 2026 Ishan Somkuwar and Voxera Contributors`). See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for third-party library, font, and template license notices.

@@ -11,7 +11,7 @@ For full system architecture, hardware pins, BLE specification, calibration math
 - **React 19 + Vite 8 + TypeScript 7** (`noUnusedLocals` & `noUnusedParameters` enforced)
 - **Tailwind CSS v3 + Radix UI** (`Inter` interface font, `Manrope` headings, light & dark modes)
 - **Web Bluetooth API** (`src/services/ble.ts` targeting `"Voxera-Glove"` GATT Read/Notify UTF-8 streams + snap-to-value stability tracking)
-- **Hybrid Voice Engine** (`public/audio/*.mp3` pre-rendered clips + native `window.speechSynthesis` fallback in `src/hooks/useSpeech.ts`)
+- **Native Web Speech Engine** (`window.speechSynthesis` + sentence-case normalization + local OS voice selection + watchdog retry in `src/hooks/useSpeech.ts`)
 - **Lucide React** icons
 - **Firebase Hosting** (`firebase.json` + `.firebaserc`, Spark free plan)
 
@@ -50,7 +50,7 @@ firebase.cmd deploy --only hosting --project voxera-494d7
 ```text
 website/
 ├── public/
-│   ├── audio/        # 25 pre-rendered spoken phrase MP3 clips
+│   ├── THIRD_PARTY_NOTICES.txt
 │   └── favicon.svg
 ├── src/
 │   ├── components/

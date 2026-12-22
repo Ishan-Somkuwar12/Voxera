@@ -2,6 +2,19 @@
 
 All notable changes to Voxera are documented in this file based on verified repository history and post-exhibition updates.
 
+## [1.0.2] — MIT License, Attribution Notices & Native Web Speech Hygiene
+
+### Added
+- Root [`LICENSE`](./LICENSE) applying the MIT License (`Copyright (c) 2026 Ishan Somkuwar and Voxera Contributors`).
+- Comprehensive [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) and published runtime `website/public/THIRD_PARTY_NOTICES.txt` documenting runtime and build-time dependency licenses.
+
+### Changed
+- Standardized browser speech synthesis exclusively on the native **Web Speech API** (`window.speechSynthesis` + `SpeechSynthesisUtterance` in `website/src/hooks/useSpeech.ts`) with automatic local voice selection, sentence-case normalization, autoplay unlock, and watchdog recovery.
+- Replaced the Vite template `website/public/favicon.svg` with Voxera's custom indigo hand-and-wave SVG mark matching `Header.tsx`.
+
+### Removed
+- Removed the 25 unverified `.mp3` audio clips (`website/public/audio/`) along with `AUDIO_ASSET_MAP` and hybrid MP3 playback branching to ensure clean MIT licensing hygiene.
+
 ## [1.0.1] — Privacy & Attribution Cleanup
 
 ### Changed
