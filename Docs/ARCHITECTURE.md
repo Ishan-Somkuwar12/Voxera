@@ -50,13 +50,15 @@ flowchart LR
 
 ### 5. Frontend Dashboard (`website/src/`)
 Built with **React 19**, **TypeScript**, **Vite 8**, **Tailwind CSS v3**, **Radix UI**, and **Lucide React**:
-- **Communication Mode:** High-contrast `aria-live="polite"` output (`TranslationDisplay`), Speak/Replay/Stop/Copy/Full-Screen actions, `PhraseBuilder`, `QuickPhrases`, custom phrase input, and tabbed `History` / `Gestures` (20 single-glove reference entries) / `Settings`.
-- **Diagnostics Mode:** Real-time `DeviceStatusCard` (5-finger flex bars, raw ADC, separate `Snapped (T/I/M/R/L)` strip), simulated `DemoPanel` presets (`1`–`5` and `G:1`–`G:5`), BLE protocol state/UUID panel, `BLE Packet Log`, and `Speech Synthesis Log`.
-- **State Persistence:** Uses browser `localStorage` (`voxera-settings`, `voxera-history`, `signspeak-theme`).
+- **Speak Workspace:** High-contrast `aria-live="polite"` output (`TranslationDisplay`) with explicit `Starting...` / `Speaking` / `Stopped` / `Spoken` / `Speech error` lifecycle tracking, synchronized Speak/Replay/Stop/Cancel/Copy/Full-Screen dialog actions, Sentence Composer (`PhraseBuilder` with quiet custom-phrase insertion and one-click save), Interactive Phrase Deck (`QuickPhrases` with built-in phrases, Pinned Favourites, categorized Custom Phrases, and non-blocking Delete/Undo), Demo Mode controls, and `Recent Utterances` history.
+- **Gestures Workspace:** Filterable Gesture Reference Studio (`GestureLibrary` + `HandPostureSvg` schematics) separating **Core Candidate**, **Experimental**, and **Planned** single-glove poses, with direct preview actions into the Speak workflow.
+- **Diagnostics Workspace:** Live `DeviceStatusCard` (5-finger flex bars, raw ADC, separate `Snapped (T/I/M/R/L)` strip), simulated `DemoPanel` presets (`1`–`5` and `G:1`–`G:5`), BLE protocol state/UUID panel, `BLE Packet Log`, and `Speech Engine Status` & runtime logs.
+- **Voice & Preferences Drawer (`VoiceSettingsDrawer`):** Accessible slide-over dialog exposing an **Active Voice** summary card, language accent selector, browser/OS voice selector, Speech Speed (`0.5×–2.0×`), Speech Pitch (`0.5×–2.0×`), Speech Volume (`0%–100%`), default-reset helper, live Test/Stop voice preview, and workspace toggles.
+- **State Persistence:** Versioned browser `localStorage` stores (`voxera-settings`, `voxera-personal-phrases`, `voxera-history`, `signspeak-theme`) with per-item corruption recovery (`lib/personalPhrases.ts` and `lib/historyStorage.ts`).
 - **Source Provenance Badges:** Explicitly separates `ESP32 Live`, `Neutral · G:0`, `Unrecognized · G:X`, `BLE Connection Test`, `Simulated` (with mock-labeled metrics), and `Manual` inputs.
 
 ### 6. Native Web Speech Output Engine (`website/src/hooks/useSpeech.ts`)
-- **Web Speech API (`window.speechSynthesis`):** Converts ALL-CAPS hardware phrase labels into natural sentence case (`toNaturalSpeechCase`), prefers installed local English OS voices via `resolveBestSpeechVoice()`, handles Chrome cancel settling, and runs timed watchdog retries (falling back to unconstrained browser default voices on synthesis stalls).
+- **Web Speech API (`window.speechSynthesis`):** Converts ALL-CAPS hardware phrase labels into natural sentence case (`toNaturalSpeechCase`), splits long phrases across sentence and clause boundaries (`splitTextIntoSpeechChunks`) while preserving punctuation, prefers installed local English OS voices via `resolveBestSpeechVoice()`, uses monotonic session & attempt tokens to prevent overlap or stale callbacks across rapid taps, and runs timed watchdog retries.
 - **Audio Recognition Chime:** Uses browser `AudioContext` (`AudioContext` / `webkitAudioContext`) cleanly with zero external audio files.
 - Tracks user-gesture unlock state (`audioUnlocked`) with a non-blocking **Enable Voice Audio** banner so asynchronous BLE notifications trigger speech smoothly under Chromium autoplay rules.
 

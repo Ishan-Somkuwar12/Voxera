@@ -5,11 +5,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        heading: ['Manrope', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
-      },
-      fontSize: {
-        '2xs': ['0.6875rem', { lineHeight: '1rem' }],
+        sans: ['"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        heading: ['Manrope', '"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
@@ -61,6 +59,11 @@ export default {
           DEFAULT: 'hsl(var(--warning))',
           foreground: 'hsl(var(--warning-foreground))',
         },
+        info: {
+          DEFAULT: 'hsl(var(--info))',
+          foreground: 'hsl(var(--info-foreground))',
+          text: 'hsl(var(--info-text))',
+        },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -78,15 +81,40 @@ export default {
       },
       animation: {
         'fade-in': 'fadeIn 0.18s ease-out',
-        'slide-up': 'slideUp 0.2s ease-out',
-        'scale-in': 'scaleIn 0.15s ease-out',
-        waveform: 'waveform 1.0s ease-in-out infinite',
+        'dashboard-enter': 'dashboardEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1) both',
+        'panel-enter': 'panelEnter 0.22s ease-out both',
+        'phrase-update': 'phraseUpdate 0.16s ease-out',
+        'tab-enter': 'tabEnter 0.18s ease-out',
+        'dialog-overlay': 'fadeIn 0.18s ease-out',
+        'dialog-in': 'dialogIn 0.2s ease-out',
+        'drawer-in': 'drawerIn 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
       },
       keyframes: {
         fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
-        slideUp: { '0%': { transform: 'translateY(6px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
-        scaleIn: { '0%': { transform: 'scale(0.98)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } },
-        waveform: { '0%, 100%': { height: '4px', opacity: '0.6' }, '50%': { height: '18px', opacity: '1' } },
+        dashboardEnter: {
+          '0%': { transform: 'translateY(8px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
+        panelEnter: {
+          '0%': { transform: 'translateY(6px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
+        phraseUpdate: {
+          '0%': { transform: 'translateY(4px)', opacity: '0.35' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
+        tabEnter: {
+          '0%': { transform: 'translateY(3px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
+        dialogIn: {
+          '0%': { transform: 'scale(0.985)', opacity: '0' },
+          '100%': { transform: 'scale(1)', opacity: '1' },
+        },
+        drawerIn: {
+          '0%': { transform: 'translateX(16px)', opacity: '0.6' },
+          '100%': { transform: 'translateX(0)', opacity: '1' },
+        },
       },
     },
   },

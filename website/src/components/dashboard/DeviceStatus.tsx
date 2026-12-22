@@ -8,9 +8,11 @@ import {
   RotateCcw,
   RefreshCw,
   Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { HandPostureSvg } from '../ui/HandPostureSvg';
 import { cn } from '../../lib/utils';
 import { BLE_DEVICE_NAME } from '../../services/ble';
 import type { DeviceStatus as DeviceStatusType } from '../../types';
@@ -37,21 +39,18 @@ function FingerBar({
   rawAdc?: number;
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-11 text-xs font-mono text-muted-foreground">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+    <div className="flex items-center gap-2.5">
+      <span className="w-12 text-xs font-mono text-muted-foreground">{label}</span>
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full border border-border bg-muted">
         <div
-          className={cn(
-            'h-full rounded-full transition-all duration-150',
-            value > 70 ? 'bg-primary' : value > 30 ? 'bg-primary/70' : 'bg-primary/40'
-          )}
+          className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
           style={{ width: `${Math.min(100, value)}%` }}
         />
       </div>
-      <span className="tabular text-right text-xs text-muted-foreground">
+      <span className="min-w-[68px] tabular text-right text-xs text-muted-foreground">
         {value}%
         {rawAdc !== undefined && (
-          <span className="ml-1 font-mono text-[11px] text-foreground/80">
+          <span className="ml-1 font-mono text-xs text-foreground/85">
             ({rawAdc})
           </span>
         )}
@@ -83,16 +82,22 @@ export function DeviceStatusCard({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Bluetooth className="h-4 w-4 text-primary-text" />
-          <h2 className="text-sm font-semibold text-foreground">
+          <Bluetooth className="h-4 w-4 text-primary-text" aria-hidden="true" />
+          <h2 className="font-heading text-base font-bold tracking-tight text-foreground">
             {status.connected ? (status.deviceName ?? BLE_DEVICE_NAME) : 'Glove Hardware'}
           </h2>
         </div>
 
         {status.connected ? (
-          <Badge variant="live">ESP32 BLE Connected</Badge>
+          <Badge variant="live">
+            <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+            <span>ESP32 BLE Connected</span>
+          </Badge>
         ) : isConnecting ? (
-          <Badge variant="bleTest">Connecting…</Badge>
+          <Badge variant="bleTest">
+            <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
+            <span>Connecting…</span>
+          </Badge>
         ) : status.connectionState === 'error' || status.unexpectedDisconnect ? (
           <Badge variant="destructive">
             {status.unexpectedDisconnect ? 'Connection Lost' : 'Connection Error'}
@@ -102,23 +107,43 @@ export function DeviceStatusCard({
         ) : !isBleSupported ? (
           <Badge variant="warning">BLE Unsupported</Badge>
         ) : (
-          <Badge variant="muted">Disconnected</Badge>
+          <Badge variant="muted">
+            <span className="h-2 w-2 rounded-full bg-muted-foreground/65" aria-hidden="true" />
+            <span>Disconnected</span>
+          </Badge>
         )}
       </div>
 
+      {/* Connection Progress Strip while pairing */}
+      {isConnecting && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="space-y-1.5 rounded-md border border-info/45 bg-info/10 p-3 text-xs text-info-text"
+        >
+          <div className="flex items-center gap-2 font-medium">
+            <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />
+            <span>Requesting BLE GATT service and Notify subscription…</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-info/20">
+            <div className="h-full w-2/3 rounded-full bg-info motion-safe:animate-pulse" />
+          </div>
+        </div>
+      )}
+
       {status.connected ? (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-lg border border-border bg-muted/35 p-2.5">
+          <div className="grid grid-cols-2 gap-3 border-y border-border/70 py-2.5">
+            <div>
               <div className="flex items-center gap-1 text-muted-foreground">
-                <Radio className="h-3.5 w-3.5" />
+                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="text-xs">BLE Link</span>
               </div>
               <p className="mt-1 text-xs font-semibold text-foreground">GATT Notify Active</p>
             </div>
-            <div className="rounded-lg border border-border bg-muted/35 p-2.5">
+            <div>
               <div className="flex items-center gap-1 text-muted-foreground">
-                <Activity className="h-3.5 w-3.5" />
+                <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="text-xs">Last Gesture</span>
               </div>
               <p
@@ -141,7 +166,7 @@ export function DeviceStatusCard({
           {status.bleProtocolError && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-lg border border-urgent/30 bg-urgent/10 px-3 py-2 text-xs text-urgent-text"
+              className="flex items-start gap-2 rounded-md border border-urgent/45 bg-urgent/10 px-3 py-2 text-xs text-urgent-text"
             >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{status.bleProtocolError}</span>
@@ -149,7 +174,7 @@ export function DeviceStatusCard({
           )}
 
           {onDisconnect && (
-            <Button variant="outline" size="touch" onClick={onDisconnect} className="w-full">
+            <Button variant="outline" size="md" onClick={onDisconnect} className="w-full">
               Disconnect Glove
             </Button>
           )}
@@ -159,20 +184,20 @@ export function DeviceStatusCard({
           {!isBleSupported ? (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-lg border border-warning/35 bg-warning/10 p-3 text-xs leading-relaxed text-warning-foreground"
+              className="flex items-start gap-2 rounded-md border border-warning/55 bg-warning/12 p-3 text-xs leading-relaxed text-warning-foreground"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="space-y-1">
                 <p className="font-medium">Web Bluetooth Unavailable</p>
                 <p>
                   {bleSupportReason ??
-                    'This browser cannot pair directly with ESP32 BLE. Use desktop Chrome or Microsoft Edge over HTTPS/localhost. Demo Mode and Manual Quick Phrases remain active.'}
+                    'This browser cannot pair directly with ESP32 BLE. Use desktop Chrome or Microsoft Edge over HTTPS/localhost. Demo Mode and Quick Phrases remain active.'}
                 </p>
               </div>
             </div>
-          ) : (
-            <div className="flex items-start gap-2 rounded-lg border border-dashed border-border bg-muted/35 p-3">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          ) : !isConnecting && (
+            <div className="flex items-start gap-2 rounded-md bg-muted/55 p-3">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Ready to pair with <strong className="text-foreground">{BLE_DEVICE_NAME}</strong> via Web Bluetooth (Read + Notify, UTF-8).
               </p>
@@ -182,7 +207,7 @@ export function DeviceStatusCard({
           {status.connectionError && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-lg border border-urgent/30 bg-urgent/10 px-3 py-2 text-xs text-urgent-text"
+              className="flex items-start gap-2 rounded-md border border-urgent/45 bg-urgent/10 px-3 py-2 text-xs text-urgent-text"
             >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span className="leading-relaxed">{status.connectionError}</span>
@@ -194,7 +219,7 @@ export function DeviceStatusCard({
               <>
                 <Button
                   variant="default"
-                  size="touch"
+                  size="md"
                   disabled={isConnecting || !isBleSupported}
                   onClick={onReconnect}
                   className="flex-1"
@@ -204,7 +229,7 @@ export function DeviceStatusCard({
                 </Button>
                 <Button
                   variant="outline"
-                  size="touch"
+                  size="md"
                   disabled={!onConnect || isConnecting || !isBleSupported}
                   onClick={onConnect}
                 >
@@ -216,7 +241,7 @@ export function DeviceStatusCard({
               <>
                 <Button
                   variant={isBleSupported ? 'default' : 'outline'}
-                  size="touch"
+                  size="md"
                   disabled={!onConnect || isConnecting || !isBleSupported}
                   onClick={onConnect}
                   className="flex-1"
@@ -227,7 +252,7 @@ export function DeviceStatusCard({
                 {onToggleDemo ? (
                   <Button
                     variant={demoActive ? 'secondary' : 'outline'}
-                    size="touch"
+                    size="md"
                     onClick={onToggleDemo}
                     aria-label={demoActive ? 'Stop simulated Demo Mode' : 'Launch simulated Demo Mode'}
                   >
@@ -236,8 +261,8 @@ export function DeviceStatusCard({
                   </Button>
                 ) : (
                   <Button
-                    variant="muted"
-                    size="touch"
+                    variant="outline"
+                    size="md"
                     disabled
                     aria-label="Firmware calibration profile (±100 ADC tolerance)"
                   >
@@ -251,10 +276,10 @@ export function DeviceStatusCard({
         </div>
       )}
 
-      {/* Flex Sensor Telemetry */}
-      <div className="space-y-3 pt-1">
+      {/* Interactive 5-Finger Glove Visualization + Sensor Telemetry */}
+      <div className="space-y-3 border-t border-border/70 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-foreground">Flex Sensor Telemetry</span>
+          <span className="text-xs font-semibold text-foreground">5-Finger Flex Telemetry</span>
           <div className="flex items-center gap-1.5">
             {isLiveTelemetry ? (
               <Badge variant="live">ESP32 Live</Badge>
@@ -264,12 +289,12 @@ export function DeviceStatusCard({
                 {onClearSimulatedTelemetry && (
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="md"
                     onClick={onClearSimulatedTelemetry}
                     aria-label="Reset simulated telemetry preview"
-                    className="h-7 px-2 text-xs text-muted-foreground"
+                    className="px-2.5 text-xs text-muted-foreground"
                   >
-                    <RotateCcw className="h-3 w-3" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                     <span>Reset</span>
                   </Button>
                 )}
@@ -282,14 +307,31 @@ export function DeviceStatusCard({
           </div>
         </div>
 
+        {/* Live Hand Posture Diagram */}
+        <div className="flex flex-col items-center rounded-md border border-border bg-muted/40 py-3">
+          <HandPostureSvg
+            fingerFlex={status.fingerSensors}
+            size="md"
+            active={Boolean(status.fingerSensors)}
+            showLabels
+          />
+          <span className="mt-1.5 text-xs text-muted-foreground">
+            {isLiveTelemetry
+              ? 'Live ESP32 glove posture'
+              : status.telemetrySource === 'simulated'
+                ? 'Simulated glove preview (mock values)'
+                : 'Resting reference silhouette'}
+          </span>
+        </div>
+
         {status.fingerSensors ? (
           <div>
             <p className="mb-2 text-xs text-muted-foreground">
               {isLiveTelemetry
-                ? '5-Finger Flex Sensors (Calibrated Bend % · Raw 12-bit ADC)'
-                : '5-Finger Flex Sensors (Simulated Bend %)'}
+                ? 'Calibrated Bend % · Raw 12-bit ADC'
+                : 'Simulated Bend % (Demo Only)'}
             </p>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <FingerBar
                 label="Thumb"
                 value={status.fingerSensors.thumb}
@@ -317,7 +359,7 @@ export function DeviceStatusCard({
               />
             </div>
             {isLiveTelemetry && status.snappedFlexAdc && (
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1.5 text-[11px]">
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/70 pt-2 text-xs">
                 <span className="font-medium text-muted-foreground">Snapped (T/I/M/R/L)</span>
                 <span className="font-mono text-foreground">
                   [{status.snappedFlexAdc.thumb}, {status.snappedFlexAdc.index},{' '}
@@ -328,10 +370,10 @@ export function DeviceStatusCard({
             )}
           </div>
         ) : (
-          <p className="rounded-lg border border-dashed border-border p-3 text-xs leading-relaxed text-muted-foreground">
+          <p className="rounded-md bg-muted/55 p-3 text-xs leading-relaxed text-muted-foreground">
             {status.connected
               ? 'Connected to Voxera-Glove. Waiting for live F: hex flex packets from ESP32.'
-              : 'No live sensor stream. Connect Voxera-Glove or use Simulated Gestures to preview 5-finger flex readings.'}
+              : 'No live sensor stream. Connect Voxera-Glove or trigger Simulated Gestures to preview 5-finger flex readings.'}
           </p>
         )}
       </div>

@@ -6,7 +6,7 @@ Voxera (`https://voxera-494d7.web.app`) is a static client-side Single-Page Appl
 
 - **No Server Secrets or API Keys Required:** Voice synthesis uses the browser-native Web Speech API (`window.speechSynthesis`). No paid external TTS keys, unverified audio asset packs, or service account secrets exist in this repository.
 - **Web Bluetooth Secure Context (`HTTPS` / `localhost`):** Chrome and Edge require TLS (`https://`) to expose `navigator.bluetooth`. Device pairing is strictly user-initiated via **Connect Glove** (`requestDevice` with explicit name and service UUID filters).
-- **Local-Only Persistence:** User preferences (`voxera-settings`, `signspeak-theme`) and phrase history (`voxera-history`) stay inside the local browser's `localStorage`.
+- **Local-Only Persistence:** User preferences (`voxera-settings`, `signspeak-theme`), saved custom phrases & favourites (`voxera-personal-phrases`), and phrase history (`voxera-history`) stay inside the local browser's `localStorage`.
 
 ## Supported Versions
 

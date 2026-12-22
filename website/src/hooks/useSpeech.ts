@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { SpeechLogEntry, VoiceSettings } from '../types';
+import type {
+  SpeechAttempt,
+  SpeechLogEntry,
+  SpeechStatus,
+  VoiceSettings,
+} from '../types';
 
 const MAX_SPEECH_LOGS = 15;
 const SELECTED_VOICE_START_TIMEOUT_MS = 1500;
 const DEFAULT_VOICE_START_TIMEOUT_MS = 2200;
 const CANCEL_SETTLE_DELAY_MS = 120;
+const CHUNK_CONTINUE_DELAY_MS = 25;
+export const DEFAULT_SPEECH_CHUNK_MAX_CHARS = 180;
 
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==';
@@ -22,6 +29,98 @@ export function toNaturalSpeechCase(text: string): string {
     return lower.charAt(0).toUpperCase() + lower.slice(1);
   }
   return trimmed;
+}
+
+function splitTokenByLength(token: string, maxLen: number): string[] {
+  const trimmed = token.trim();
+  if (!trimmed) return [];
+  if (trimmed.length <= maxLen) return [trimmed];
+
+  const words = trimmed.split(/\s+/);
+  const parts: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    if (word.length > maxLen) {
+      if (current) {
+        parts.push(current);
+        current = '';
+      }
+      for (let i = 0; i < word.length; i += maxLen) {
+        parts.push(word.slice(i, i + maxLen));
+      }
+      continue;
+    }
+
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxLen) {
+      current = candidate;
+    } else {
+      if (current) parts.push(current);
+      current = word;
+    }
+  }
+
+  if (current) parts.push(current);
+  return parts;
+}
+
+/**
+ * Split long speech text into bounded chunks on sentence and clause boundaries
+ * while preserving punctuation and natural pauses.
+ */
+export function splitTextIntoSpeechChunks(
+  text: string,
+  maxChunkChars: number = DEFAULT_SPEECH_CHUNK_MAX_CHARS
+): string[] {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (!clean) return [];
+
+  const limit = Math.max(40, maxChunkChars);
+  if (clean.length <= limit) {
+    return [clean];
+  }
+
+  // Keep sentence-ending punctuation attached to each sentence token
+  const rawSentences = clean.match(/[^.!?…]+(?:[.!?…]+|$)/g) ?? [clean];
+  const granularTokens: string[] = [];
+
+  for (const rawSentence of rawSentences) {
+    const sentence = rawSentence.trim();
+    if (!sentence) continue;
+    if (sentence.length <= limit) {
+      granularTokens.push(sentence);
+      continue;
+    }
+
+    // Split oversized sentences on clause punctuation while preserving delimiters
+    const clauses = sentence.match(/[^,;:—–]+(?:[,;:—–]+|$)/g) ?? [sentence];
+    for (const rawClause of clauses) {
+      const clause = rawClause.trim();
+      if (!clause) continue;
+      if (clause.length <= limit) {
+        granularTokens.push(clause);
+      } else {
+        granularTokens.push(...splitTokenByLength(clause, limit));
+      }
+    }
+  }
+
+  const chunks: string[] = [];
+  let buffer = '';
+
+  for (const token of granularTokens) {
+    const candidate = buffer ? `${buffer} ${token}` : token;
+    if (candidate.length <= limit) {
+      buffer = candidate;
+    } else {
+      if (buffer) chunks.push(buffer);
+      buffer = token;
+    }
+  }
+
+  if (buffer) chunks.push(buffer);
+  return chunks;
 }
 
 const NATURAL_VOICE_HINT =
@@ -101,11 +200,21 @@ export interface UnlockAudioOptions {
   silentSpeech?: boolean;
 }
 
+export interface SpeakOptions {
+  isPreview?: boolean;
+  tagId?: string;
+}
+
 export function useSpeech() {
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechStatus, setSpeechStatus] = useState<SpeechStatus>('idle');
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [lastSpokenText, setLastSpokenText] = useState<string | null>(null);
+  const [lastSpokenAttempt, setLastSpokenAttempt] = useState<SpeechAttempt | null>(null);
+  const [lastConfirmedAttempt, setLastConfirmedAttempt] = useState<SpeechAttempt | null>(null);
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voicesLoaded, setVoicesLoaded] = useState(
+    () => typeof window === 'undefined' || !('speechSynthesis' in window)
+  );
   const [speechLogs, setSpeechLogs] = useState<SpeechLogEntry[]>([]);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
 
@@ -114,13 +223,21 @@ export function useSpeech() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const speakTimerRef = useRef<number | null>(null);
   const watchdogTimerRef = useRef<number | null>(null);
-  const attemptIdRef = useRef(0);
+  const sessionIdRef = useRef(0);
+  const attemptTokenRef = useRef(0);
+  const sessionActiveRef = useRef(false);
+  const speechStatusRef = useRef<SpeechStatus>('idle');
   const lastLoggedVoiceCountRef = useRef<number>(-1);
   const audioUnlockedRef = useRef(false);
 
   const webSpeechSupported =
     typeof window !== 'undefined' && 'speechSynthesis' in window;
   const supported = webSpeechSupported;
+
+  const setStatus = useCallback((next: SpeechStatus) => {
+    speechStatusRef.current = next;
+    setSpeechStatus(next);
+  }, []);
 
   const appendLog = useCallback((level: SpeechLogEntry['level'], message: string) => {
     const entry: SpeechLogEntry = {
@@ -147,12 +264,17 @@ export function useSpeech() {
 
   // Load browser voices synchronously and via async voiceschanged events
   useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return;
+    }
 
     const updateVoices = () => {
       const voices = window.speechSynthesis.getVoices();
       voicesRef.current = voices;
       setAvailableVoices(voices);
+      if (voices.length > 0) {
+        setVoicesLoaded(true);
+      }
       if (voices.length !== lastLoggedVoiceCountRef.current) {
         lastLoggedVoiceCountRef.current = voices.length;
         if (voices.length > 0) {
@@ -163,9 +285,14 @@ export function useSpeech() {
     };
 
     updateVoices();
+    const settledTimer = window.setTimeout(() => {
+      setVoicesLoaded(true);
+    }, 900);
+
     window.speechSynthesis.addEventListener?.('voiceschanged', updateVoices);
 
     return () => {
+      window.clearTimeout(settledTimer);
       window.speechSynthesis.removeEventListener?.('voiceschanged', updateVoices);
     };
   }, [appendLog]);
@@ -182,11 +309,16 @@ export function useSpeech() {
 
         if ('speechSynthesis' in window) {
           const synth = window.speechSynthesis;
-          synth.getVoices();
+          const live = synth.getVoices();
+          if (live.length > 0 && live.length !== voicesRef.current.length) {
+            voicesRef.current = live;
+            setAvailableVoices(live);
+            setVoicesLoaded(true);
+          }
           if (synth.paused) {
             synth.resume();
           }
-          if (options?.silentSpeech !== false && !synth.speaking && !synth.pending) {
+          if (options?.silentSpeech !== false && !synth.speaking && !synth.pending && !sessionActiveRef.current) {
             try {
               const prime = new SpeechSynthesisUtterance(' ');
               prime.volume = 0;
@@ -251,19 +383,45 @@ export function useSpeech() {
   }, [unlockAudio]);
 
   const stop = useCallback(() => {
-    attemptIdRef.current++;
+    const wasBusy =
+      sessionActiveRef.current ||
+      speechStatusRef.current === 'starting' ||
+      speechStatusRef.current === 'speaking';
+
+    sessionIdRef.current++;
+    attemptTokenRef.current++;
+    sessionActiveRef.current = false;
+    clearTimers();
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending || synth.paused || utteranceRef.current !== null) {
+        synth.cancel();
+      }
+    }
+
+    utteranceRef.current = null;
+    if (wasBusy) {
+      setStatus('stopped');
+      setLastSpokenAttempt(prev => (prev ? { ...prev, status: 'stopped' } : prev));
+    }
+  }, [clearTimers, setStatus]);
+
+  const teardownPlayback = useCallback(() => {
+    sessionIdRef.current++;
+    attemptTokenRef.current++;
+    sessionActiveRef.current = false;
     clearTimers();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const synth = window.speechSynthesis;
-      if (synth.speaking || synth.pending || synth.paused) {
+      if (synth.speaking || synth.pending || synth.paused || utteranceRef.current !== null) {
         synth.cancel();
       }
     }
     utteranceRef.current = null;
-    setIsSpeaking(false);
   }, [clearTimers]);
 
-  useEffect(() => stop, [stop]);
+  useEffect(() => teardownPlayback, [teardownPlayback]);
 
   const playRecognitionChime = useCallback(() => {
     try {
@@ -302,10 +460,12 @@ export function useSpeech() {
   }, []);
 
   const speakWithWebSpeech = useCallback(
-    (originalText: string, settings: VoiceSettings) => {
+    (cleanText: string, settings: VoiceSettings, options?: SpeakOptions) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         const msg =
           'Web Speech API (window.speechSynthesis) is unsupported in this browser. Translated text remains visible.';
+        sessionActiveRef.current = false;
+        setStatus('error');
         setSpeechError(msg);
         appendLog('error', msg);
         return;
@@ -316,18 +476,50 @@ export function useSpeech() {
         ? Math.max(0, Math.min(1, settings.volume))
         : 1.0;
 
-      const spokenText = normalizeLocale(settings.language || 'en-US').startsWith('en')
-        ? toNaturalSpeechCase(originalText)
-        : originalText;
+      const isEnglishLocale = normalizeLocale(settings.language || 'en-US').startsWith('en');
+      const normalizedText = isEnglishLocale ? toNaturalSpeechCase(cleanText) : cleanText;
+      const chunks = splitTextIntoSpeechChunks(normalizedText, DEFAULT_SPEECH_CHUNK_MAX_CHARS);
 
-      const attemptSpeak = (mode: 'selected' | 'default', omitLang = false) => {
-        const attemptId = ++attemptIdRef.current;
+      if (chunks.length === 0) {
+        sessionActiveRef.current = false;
+        setStatus('error');
+        const emptyMsg = 'Enter or select a phrase before speaking.';
+        setSpeechError(emptyMsg);
+        appendLog('warn', emptyMsg);
+        return;
+      }
+
+      const sessionId = ++sessionIdRef.current;
+      const needsCancel =
+        synth.speaking ||
+        synth.pending ||
+        synth.paused ||
+        sessionActiveRef.current ||
+        utteranceRef.current !== null;
+
+      sessionActiveRef.current = true;
+      clearTimers();
+      setSpeechError(null);
+      setStatus('starting');
+      setLastSpokenAttempt({
+        id: sessionId,
+        text: cleanText,
+        status: 'starting',
+        isPreview: options?.isPreview,
+        tagId: options?.tagId,
+      });
+
+      const speakChunk = (chunkIdx: number, mode: 'selected' | 'default', omitLang = false) => {
+        if (sessionId !== sessionIdRef.current) return;
+
+        const attemptToken = ++attemptTokenRef.current;
         clearTimers();
 
         const liveVoices = synth.getVoices();
-        if (liveVoices.length > 0 && voicesRef.current.length === 0) {
+        if (liveVoices.length > 0 && liveVoices.length !== voicesRef.current.length) {
           voicesRef.current = liveVoices;
           setAvailableVoices(liveVoices);
+          setVoicesLoaded(true);
         }
         const voices = liveVoices.length > 0 ? liveVoices : voicesRef.current;
 
@@ -337,6 +529,7 @@ export function useSpeech() {
             : null;
 
         if (
+          chunkIdx === 0 &&
           mode === 'selected' &&
           settings.voiceURI &&
           voices.length > 0 &&
@@ -345,22 +538,28 @@ export function useSpeech() {
           appendLog('warn', 'Saved System Voice unavailable; auto-selecting best local voice.');
         }
 
-        const utterance = new SpeechSynthesisUtterance(spokenText);
+        const chunkText = chunks[chunkIdx];
+        const utterance = new SpeechSynthesisUtterance(chunkText);
+
         if (selectedVoice) {
           utterance.voice = selectedVoice;
           utterance.lang = selectedVoice.lang || settings.language || 'en-US';
-          appendLog(
-            'info',
-            `Speaking "${originalText}" via ${selectedVoice.name} (${selectedVoice.lang}${selectedVoice.localService ? ', local' : ', network'})`
-          );
+          if (chunkIdx === 0) {
+            appendLog(
+              'info',
+              `${options?.isPreview ? 'Previewing' : 'Speaking'} "${cleanText}"${chunks.length > 1 ? ` (${chunks.length} parts)` : ''} via ${selectedVoice.name} (${selectedVoice.lang}${selectedVoice.localService ? ', local' : ', network'})`
+            );
+          }
         } else {
           if (!omitLang) {
             utterance.lang = settings.language || 'en-US';
           }
-          appendLog(
-            'info',
-            `Speaking "${originalText}" via browser default voice${omitLang ? ' (unconstrained locale)' : ''}`
-          );
+          if (chunkIdx === 0) {
+            appendLog(
+              'info',
+              `${options?.isPreview ? 'Previewing' : 'Speaking'} "${cleanText}" via browser default voice${omitLang ? ' (unconstrained locale)' : ''}`
+            );
+          }
         }
 
         utterance.rate = Number.isFinite(settings.rate)
@@ -374,28 +573,65 @@ export function useSpeech() {
         let startedOrFinished = false;
 
         utterance.onstart = () => {
-          if (attemptId !== attemptIdRef.current) return;
+          if (sessionId !== sessionIdRef.current || attemptToken !== attemptTokenRef.current) return;
           startedOrFinished = true;
           clearTimers();
           markAudioUnlocked(true);
           setSpeechError(null);
-          setLastSpokenText(originalText);
-          setIsSpeaking(true);
+          if (!options?.isPreview) {
+            setLastSpokenText(cleanText);
+          }
+          setStatus('speaking');
+          const speakingAttempt: SpeechAttempt = {
+            id: sessionId,
+            text: cleanText,
+            status: 'speaking',
+            isPreview: options?.isPreview,
+            tagId: options?.tagId,
+          };
+          setLastSpokenAttempt(speakingAttempt);
+          if (!options?.isPreview) {
+            setLastConfirmedAttempt(speakingAttempt);
+          }
         };
 
         utterance.onend = () => {
-          if (attemptId !== attemptIdRef.current) return;
+          if (sessionId !== sessionIdRef.current || attemptToken !== attemptTokenRef.current) return;
           startedOrFinished = true;
           clearTimers();
-          setLastSpokenText(originalText);
-          setIsSpeaking(false);
+
+          if (chunkIdx + 1 < chunks.length) {
+            speakTimerRef.current = window.setTimeout(() => {
+              if (sessionId === sessionIdRef.current) {
+                speakChunk(chunkIdx + 1, mode, omitLang);
+              }
+            }, CHUNK_CONTINUE_DELAY_MS);
+            return;
+          }
+
+          utteranceRef.current = null;
+          sessionActiveRef.current = false;
+          if (!options?.isPreview) {
+            setLastSpokenText(cleanText);
+          }
+          setStatus('completed');
+          const completedAttempt: SpeechAttempt = {
+            id: sessionId,
+            text: cleanText,
+            status: 'completed',
+            isPreview: options?.isPreview,
+            tagId: options?.tagId,
+          };
+          setLastSpokenAttempt(completedAttempt);
+          if (!options?.isPreview) {
+            setLastConfirmedAttempt(completedAttempt);
+          }
         };
 
         utterance.onerror = event => {
-          if (attemptId !== attemptIdRef.current) return;
+          if (sessionId !== sessionIdRef.current || attemptToken !== attemptTokenRef.current) return;
           startedOrFinished = true;
           clearTimers();
-          setIsSpeaking(false);
 
           if (event.error === 'interrupted' || event.error === 'canceled') {
             return;
@@ -419,8 +655,8 @@ export function useSpeech() {
           if (mode === 'selected' && retryable) {
             synth.cancel();
             speakTimerRef.current = window.setTimeout(() => {
-              if (attemptId === attemptIdRef.current) {
-                attemptSpeak('default', event.error === 'language-unavailable');
+              if (sessionId === sessionIdRef.current && attemptToken === attemptTokenRef.current) {
+                speakChunk(chunkIdx, 'default', event.error === 'language-unavailable');
               }
             }, CANCEL_SETTLE_DELAY_MS);
             return;
@@ -429,13 +665,22 @@ export function useSpeech() {
           if (mode === 'default' && !omitLang && event.error === 'language-unavailable') {
             synth.cancel();
             speakTimerRef.current = window.setTimeout(() => {
-              if (attemptId === attemptIdRef.current) {
-                attemptSpeak('default', true);
+              if (sessionId === sessionIdRef.current && attemptToken === attemptTokenRef.current) {
+                speakChunk(chunkIdx, 'default', true);
               }
             }, CANCEL_SETTLE_DELAY_MS);
             return;
           }
 
+          utteranceRef.current = null;
+          sessionActiveRef.current = false;
+          setStatus('error');
+          setLastSpokenAttempt({
+            id: sessionId,
+            text: cleanText,
+            status: 'error',
+            isPreview: options?.isPreview,
+          });
           setSpeechError(mapSpeechErrorMessage(event.error, settings.language || 'en-US'));
         };
 
@@ -452,7 +697,13 @@ export function useSpeech() {
           ? SELECTED_VOICE_START_TIMEOUT_MS
           : DEFAULT_VOICE_START_TIMEOUT_MS;
         watchdogTimerRef.current = window.setTimeout(() => {
-          if (attemptId !== attemptIdRef.current || startedOrFinished) return;
+          if (
+            sessionId !== sessionIdRef.current ||
+            attemptToken !== attemptTokenRef.current ||
+            startedOrFinished
+          ) {
+            return;
+          }
 
           if (selectedVoice) {
             appendLog(
@@ -461,8 +712,8 @@ export function useSpeech() {
             );
             synth.cancel();
             speakTimerRef.current = window.setTimeout(() => {
-              if (attemptId === attemptIdRef.current) {
-                attemptSpeak('default', false);
+              if (sessionId === sessionIdRef.current && attemptToken === attemptTokenRef.current) {
+                speakChunk(chunkIdx, 'default', false);
               }
             }, CANCEL_SETTLE_DELAY_MS);
           } else {
@@ -471,7 +722,15 @@ export function useSpeech() {
               'Browser speech synthesis stalled before starting. Check system audio output or select a different System Voice in Settings.'
             );
             synth.cancel();
-            setIsSpeaking(false);
+            utteranceRef.current = null;
+            sessionActiveRef.current = false;
+            setStatus('error');
+            setLastSpokenAttempt({
+              id: sessionId,
+              text: cleanText,
+              status: 'error',
+              isPreview: options?.isPreview,
+            });
             setSpeechError(
               'Browser speech synthesis did not start. Verify system speaker volume and OS TTS voices.'
             );
@@ -479,46 +738,73 @@ export function useSpeech() {
         }, timeoutMs);
       };
 
-      const needsCancel = synth.speaking || synth.pending;
       if (needsCancel) {
-        attemptIdRef.current++;
         synth.cancel();
         speakTimerRef.current = window.setTimeout(() => {
           speakTimerRef.current = null;
-          attemptSpeak('selected');
+          if (sessionId === sessionIdRef.current) {
+            speakChunk(0, 'selected', false);
+          }
         }, CANCEL_SETTLE_DELAY_MS);
       } else {
         // Call synchronously inside user click handler to preserve browser audio activation
-        attemptSpeak('selected');
+        speakChunk(0, 'selected', false);
       }
     },
-    [appendLog, clearTimers, markAudioUnlocked]
+    [appendLog, clearTimers, markAudioUnlocked, setStatus]
   );
 
   const speak = useCallback(
-    (text: string, settings: VoiceSettings) => {
-      if (!text || !text.trim()) return;
-      const cleanText = text.trim();
-      clearTimers();
-      setSpeechError(null);
+    (text: string, settings: VoiceSettings, options?: SpeakOptions) => {
+      const cleanText = text.trim().replace(/\s+/g, ' ');
+      if (!cleanText) {
+        const emptyMsg = 'Enter or select a phrase before speaking.';
+        setSpeechError(emptyMsg);
+        setStatus('error');
+        appendLog('warn', emptyMsg);
+        return;
+      }
 
       const safeVolume = Number.isFinite(settings.volume)
         ? Math.max(0, Math.min(1, settings.volume))
         : 1.0;
 
       if (safeVolume === 0) {
+        // Cancel any previous playback if settings changed to mute before this call
+        sessionIdRef.current++;
+        attemptTokenRef.current++;
+        sessionActiveRef.current = false;
+        clearTimers();
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        utteranceRef.current = null;
+
         const mutedMsg = 'Speech Volume is set to 0% (muted). Raise Speech Volume in Settings.';
+        setStatus('error');
         setSpeechError(mutedMsg);
         appendLog('warn', mutedMsg);
         return;
       }
 
-      speakWithWebSpeech(cleanText, settings);
+      speakWithWebSpeech(cleanText, settings, options);
     },
-    [appendLog, clearTimers, speakWithWebSpeech]
+    [appendLog, clearTimers, setStatus, speakWithWebSpeech]
   );
 
-  const clearSpeechError = useCallback(() => setSpeechError(null), []);
+  const previewVoice = useCallback(
+    (text: string, settings: VoiceSettings) => {
+      speak(text, settings, { isPreview: true });
+    },
+    [speak]
+  );
+
+  const clearSpeechError = useCallback(() => {
+    setSpeechError(null);
+    if (speechStatusRef.current === 'error') {
+      setStatus('idle');
+    }
+  }, [setStatus]);
 
   const getMatchingVoicesCount = useCallback(
     (language: string) => {
@@ -528,13 +814,26 @@ export function useSpeech() {
     [availableVoices]
   );
 
+  const getResolvedVoice = useCallback(
+    (language: string, voiceURI?: string) =>
+      resolveBestSpeechVoice(availableVoices, language, voiceURI),
+    [availableVoices]
+  );
+
   const hasAnyVoices = useMemo(() => availableVoices.length > 0, [availableVoices]);
+
+  const isSpeaking = speechStatus === 'speaking';
+  const isLoading = speechStatus === 'starting';
 
   return {
     speak,
+    previewVoice,
     stop,
     isSpeaking,
-    isLoading: false,
+    isLoading,
+    speechStatus,
+    lastSpokenAttempt,
+    lastConfirmedAttempt,
     lastSpokenText,
     speechError,
     speechLogs,
@@ -545,8 +844,10 @@ export function useSpeech() {
     supported,
     webSpeechSupported,
     availableVoices,
+    voicesLoaded,
     hasAnyVoices,
     getMatchingVoicesCount,
+    getResolvedVoice,
     playRecognitionChime,
   };
 }

@@ -11,6 +11,12 @@ import type {
 } from '../types';
 import { BLE_DEMO_GESTURES, DEMO_GESTURES, SUPPORTED_GESTURES } from '../lib/constants';
 import {
+  DEFAULT_MAX_HISTORY,
+  HISTORY_STORAGE_KEY,
+  parseStoredHistory,
+  serializeStoredHistory,
+} from '../lib/historyStorage';
+import {
   BLE_DEVICE_NAME,
   FLEX_CALIBRATION,
   SNAP_GESTURE_CONFIG,
@@ -64,7 +70,8 @@ function buildSimulatedFlex(fingerFlex: FingerSensors): {
   };
 }
 
-const MAX_HISTORY = 50;
+const MAX_HISTORY = DEFAULT_MAX_HISTORY;
+const MAX_PHRASE_WORDS = 30;
 
 interface PushOptions {
   shouldAutoSpeak?: boolean;
@@ -77,18 +84,11 @@ export function useGestureData() {
   const [currentGesture, setCurrentGesture] = useState<GestureReading | null>(null);
   const [history, setHistory] = useState<TranslationHistoryItem[]>(() => {
     try {
-      const stored = localStorage.getItem('voxera-history');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        return parsed.map((item: TranslationHistoryItem) => ({
-          ...item,
-          timestamp: new Date(item.timestamp),
-        }));
-      }
+      const stored = localStorage.getItem(HISTORY_STORAGE_KEY);
+      return parseStoredHistory(stored, MAX_HISTORY);
     } catch {
-      // ignore invalid storage
+      return [];
     }
-    return [];
   });
 
   const [phraseWords, setPhraseWords] = useState<string[]>([]);
@@ -143,7 +143,7 @@ export function useGestureData() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('voxera-history', JSON.stringify(history.slice(0, MAX_HISTORY)));
+      localStorage.setItem(HISTORY_STORAGE_KEY, serializeStoredHistory(history, MAX_HISTORY));
     } catch {
       // ignore storage errors
     }
@@ -193,7 +193,7 @@ export function useGestureData() {
       }
 
       if (source !== 'ble-test' && !options?.skipPhraseBuilder) {
-        setPhraseWords(prev => [...prev, cleanLabel]);
+        setPhraseWords(prev => [...prev, cleanLabel].slice(-MAX_PHRASE_WORDS));
       }
 
       if (source === 'simulated') {
@@ -548,6 +548,12 @@ export function useGestureData() {
     setPhraseWords([]);
   }, []);
 
+  const appendPhraseWord = useCallback((word: string) => {
+    const clean = word.trim().replace(/\s+/g, ' ');
+    if (!clean) return;
+    setPhraseWords(prev => [...prev, clean].slice(-MAX_PHRASE_WORDS));
+  }, []);
+
   const backspacePhrase = useCallback(() => {
     setPhraseWords(prev => prev.slice(0, -1));
   }, []);
@@ -616,6 +622,7 @@ export function useGestureData() {
     pushGesture,
     clearHistory,
     clearPhrase,
+    appendPhraseWord,
     backspacePhrase,
     clearSimulatedTelemetry,
     clearBleLogs,

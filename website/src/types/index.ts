@@ -92,6 +92,38 @@ export interface VoiceSettings {
   engine: 'webspeech';
 }
 
+export type SpeechStatus =
+  | 'idle'
+  | 'starting'
+  | 'speaking'
+  | 'stopped'
+  | 'completed'
+  | 'error';
+
+export interface SpeechAttempt {
+  id: number;
+  text: string;
+  status: Exclude<SpeechStatus, 'idle'>;
+  isPreview?: boolean;
+  tagId?: string;
+}
+
+export type PhraseCategory = 'core' | 'needs' | 'urgent' | 'daily' | 'people';
+
+export interface CustomPhrase {
+  id: string;
+  label: string;
+  category: PhraseCategory;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PersonalPhrasesState {
+  version: number;
+  customPhrases: CustomPhrase[];
+  favouriteIds: string[];
+}
+
 export interface SpeechLogEntry {
   id: string;
   timestamp: Date;

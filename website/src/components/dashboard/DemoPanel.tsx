@@ -49,12 +49,12 @@ export function DemoPanel({
   return (
     <section
       aria-label="Simulated gesture controls"
-      className="rounded-xl border border-border bg-card p-4 shadow-xs"
+      className="rounded-lg border border-border bg-card p-4 shadow-xs motion-safe:animate-panel-enter"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <FlaskConical className="h-4 w-4 text-warning-foreground" />
-          <h2 className="text-sm font-semibold text-foreground">
+          <FlaskConical className="h-4 w-4 text-info-text" />
+          <h2 className="font-heading text-base font-bold tracking-tight text-foreground">
             Demo Mode · Simulated Gestures
           </h2>
           <Badge variant="simulated">{demoActive ? 'Demo Active' : 'Demo Only'}</Badge>
@@ -65,13 +65,13 @@ export function DemoPanel({
             <Button
               type="button"
               variant={isAutoPlaying ? 'outline' : 'secondary'}
-              size="sm"
+              size="md"
               disabled={disabled}
               onClick={onToggleAutoPlay}
               className={
                 isAutoPlaying
-                  ? 'border-warning/45 bg-warning/10 text-warning-foreground'
-                  : ''
+                  ? 'border-dashed border-info/55 bg-info/12 px-3 text-xs text-info-text'
+                  : 'px-3 text-xs'
               }
             >
               {isAutoPlaying ? (
@@ -92,9 +92,10 @@ export function DemoPanel({
             <Button
               type="button"
               variant={demoActive ? 'ghost' : 'default'}
-              size="sm"
+              size="md"
               disabled={disabled}
               onClick={demoActive ? onStopDemo : onStartDemo}
+              className="px-3 text-xs"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>{demoActive ? 'Stop Demo' : 'Launch Demo'}</span>
@@ -120,7 +121,7 @@ export function DemoPanel({
             >
               <Button
                 variant={isUrgent ? 'urgent-outline' : 'outline'}
-                size="touch"
+                size="md"
                 disabled={disabled}
                 onClick={() =>
                   onSimulate(g.label, g.simulatedConfidence, g.simulatedLatencyMs)
@@ -128,7 +129,7 @@ export function DemoPanel({
                 className="relative h-auto min-h-[44px] flex-col gap-0.5 px-3 py-2 text-center font-medium"
                 aria-label={`Simulate ${g.label} gesture`}
               >
-                <kbd className="absolute right-1.5 top-1 text-[10px] font-mono text-muted-foreground">
+                <kbd className="self-end text-xs font-mono leading-none text-muted-foreground">
                   {g.hotkey}
                 </kbd>
                 <span className="text-xs leading-tight">{g.label}</span>
@@ -156,13 +157,13 @@ export function DemoPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="md"
                   disabled={disabled}
                   onClick={() => onSimulate(g.label, 0.97, 22)}
-                  className="h-auto min-h-[40px] flex-col gap-0.5 px-2.5 py-1.5 text-center"
+                  className="h-auto min-h-[44px] flex-col gap-0.5 px-2.5 py-2 text-center"
                 >
-                  <span className="font-mono text-[10px] text-primary-text">{g.code}</span>
-                  <span className="text-[11px] font-medium leading-tight">{g.label}</span>
+                  <span className="font-mono text-xs text-primary-text">{g.code}</span>
+                  <span className="text-xs font-medium leading-tight">{g.label}</span>
                 </Button>
               </Tooltip>
             ))}

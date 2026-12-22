@@ -1,8 +1,21 @@
-import { Bluetooth, AlertTriangle, Moon, Sun, Sparkles } from 'lucide-react';
+import {
+  Bluetooth,
+  AlertTriangle,
+  Moon,
+  Sun,
+  Sparkles,
+  Loader2,
+  SlidersHorizontal,
+  MessageSquare,
+  Hand,
+  Activity,
+} from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Tooltip } from '../ui/Tooltip';
 import { cn } from '../../lib/utils';
-import type { DeviceStatus, WorkspaceMode } from '../../types';
+import type { DeviceStatus } from '../../types';
+
+export type AppView = 'speak' | 'gestures' | 'diagnostics';
 
 interface HeaderProps {
   theme: 'light' | 'dark';
@@ -14,8 +27,11 @@ interface HeaderProps {
   demoEnabled?: boolean;
   demoActive?: boolean;
   onToggleDemo?: () => void;
-  mode: WorkspaceMode;
-  onModeChange: (mode: WorkspaceMode) => void;
+  activeView: AppView;
+  onViewChange: (view: AppView) => void;
+  onOpenVoiceSettings: () => void;
+  voiceRate?: number;
+  voiceMuted?: boolean;
 }
 
 function VoxeraMark() {
@@ -38,53 +54,56 @@ function VoxeraMark() {
   );
 }
 
-function ModeSwitcher({
-  mode,
-  onModeChange,
+const NAV_ITEMS = [
+  { id: 'speak', label: 'Speak', icon: MessageSquare },
+  { id: 'gestures', label: 'Gestures', icon: Hand },
+  { id: 'diagnostics', label: 'Diagnostics', icon: Activity },
+] as const;
+
+function ViewSwitcher({
+  activeView,
+  onViewChange,
   className,
 }: {
-  mode: WorkspaceMode;
-  onModeChange: (mode: WorkspaceMode) => void;
+  activeView: AppView;
+  onViewChange: (view: AppView) => void;
   className?: string;
 }) {
   return (
-    <div
+    <nav
+      aria-label="Primary workspace navigation"
       role="tablist"
-      aria-label="Workspace mode"
       className={cn(
         'inline-flex items-center rounded-lg border border-border bg-muted p-0.5',
         className
       )}
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={mode === 'communication'}
-        onClick={() => onModeChange('communication')}
-        className={cn(
-          'inline-flex min-h-[34px] flex-1 md:flex-none shrink-0 items-center justify-center whitespace-nowrap rounded-md px-3.5 py-1 text-xs font-medium transition-colors',
-          mode === 'communication'
-            ? 'bg-card text-foreground shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
-        )}
-      >
-        Communication
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={mode === 'diagnostics'}
-        onClick={() => onModeChange('diagnostics')}
-        className={cn(
-          'inline-flex min-h-[34px] flex-1 md:flex-none shrink-0 items-center justify-center whitespace-nowrap rounded-md px-3.5 py-1 text-xs font-medium transition-colors',
-          mode === 'diagnostics'
-            ? 'bg-card text-foreground shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
-        )}
-      >
-        Diagnostics
-      </button>
-    </div>
+      {NAV_ITEMS.map(item => {
+        const Icon = item.icon;
+        const selected = activeView === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onViewChange(item.id)}
+            className={cn(
+              'inline-flex min-h-[44px] flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 py-2 text-xs font-medium transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-out motion-safe:active:scale-[0.985] sm:gap-1.5 sm:px-3 lg:flex-none lg:px-3.5',
+              selected
+                ? 'border-border bg-card text-foreground shadow-xs'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <Icon
+              className={cn('h-3.5 w-3.5 shrink-0', selected && 'text-primary-text')}
+              aria-hidden="true"
+            />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -98,8 +117,11 @@ export function Header({
   demoEnabled = true,
   demoActive = false,
   onToggleDemo,
-  mode,
-  onModeChange,
+  activeView,
+  onViewChange,
+  onOpenVoiceSettings,
+  voiceRate = 1,
+  voiceMuted = false,
 }: HeaderProps) {
   const isConnected = deviceStatus.connected;
   const isConnecting = deviceStatus.connectionState === 'connecting';
@@ -118,6 +140,18 @@ export function Header({
             ? 'BLE Unsupported'
             : 'Connect Glove';
 
+  const compactPillLabel = isConnected
+    ? 'Connected'
+    : isConnecting
+      ? 'Pairing…'
+      : deviceStatus.unexpectedDisconnect
+        ? 'Lost Link'
+        : hasError
+          ? 'BLE Error'
+          : !isBleSupported
+            ? 'No BLE'
+            : 'Connect';
+
   const pillTooltip = isConnected
     ? `${deviceStatus.deviceName ?? 'Voxera-Glove'} · Connected (open Diagnostics)`
     : isConnecting
@@ -129,42 +163,44 @@ export function Header({
           : 'Pair Voxera-Glove via Web Bluetooth';
 
   const pillTone = isConnected
-    ? 'border-success/30 bg-success/10 text-success'
+    ? 'border-success/45 bg-success/10 text-success'
     : isConnecting
-      ? 'border-primary/40 bg-accent text-primary-text'
+      ? 'border-info/45 bg-info/12 text-info-text'
       : hasError
-        ? 'border-urgent/30 bg-urgent/10 text-urgent-text'
+        ? 'border-urgent/45 bg-urgent/10 text-urgent-text'
         : !isBleSupported
-          ? 'border-warning/40 bg-warning/10 text-warning-foreground'
-          : 'border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-accent';
+          ? 'border-warning/55 bg-warning/12 text-warning-foreground'
+          : 'border-input bg-card text-foreground hover:border-primary/60 hover:bg-accent';
 
   const handleStatusClick = () => {
     if (!isConnected && !isConnecting && !hasError && isBleSupported && onConnect) {
       onConnect();
       return;
     }
-    onModeChange('diagnostics');
+    onViewChange('diagnostics');
   };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card">
-      <div className="mx-auto flex max-w-screen-xl flex-col gap-2 px-4 py-2 md:h-14 md:flex-row md:items-center md:justify-between md:px-6 md:py-0">
-        <div className="flex items-center justify-between gap-3">
+      <div className="mx-auto flex max-w-screen-xl flex-col gap-2 px-4 py-2 lg:h-16 lg:flex-row lg:items-center lg:justify-between lg:px-6 lg:py-0">
+        <div className="flex items-center justify-between gap-2">
           {/* Compact consumer wordmark */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
               <VoxeraMark />
             </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-heading text-sm font-bold tracking-tight text-foreground">
+            <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-heading text-base font-bold tracking-tight text-foreground">
                 Voxera
               </span>
-              <span className="text-xs font-medium text-muted-foreground">SignSpeak</span>
+              <span className="hidden text-xs font-medium text-muted-foreground min-[420px]:inline">
+                SignSpeak
+              </span>
             </div>
           </div>
 
-          {/* Mobile status + theme controls */}
-          <div className="flex items-center gap-1.5 md:hidden">
+          {/* Mobile & tablet status + theme controls */}
+          <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
             {!isConnected && demoEnabled && onToggleDemo && (
               <button
                 type="button"
@@ -172,14 +208,15 @@ export function Header({
                 aria-pressed={demoActive}
                 aria-label={demoActive ? 'Stop Demo Mode' : 'Launch Demo Mode'}
                 className={cn(
-                  'inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                  'inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.985] sm:px-3',
                   demoActive
-                    ? 'border-warning/45 bg-warning/15 text-warning-foreground'
-                    : 'border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-accent'
+                    ? 'border-dashed border-info/55 bg-info/12 text-info-text'
+                    : 'border-input bg-card text-foreground hover:border-primary/60 hover:bg-accent'
                 )}
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{demoActive ? 'Demo On' : 'Demo'}</span>
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">{demoActive ? 'Demo On' : 'Demo'}</span>
+                <span className="hidden sm:inline">{demoActive ? 'Demo Mode On' : 'Demo Mode'}</span>
               </button>
             )}
 
@@ -188,35 +225,75 @@ export function Header({
               disabled={isConnecting}
               onClick={handleStatusClick}
               className={cn(
-                'inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.985] sm:px-3',
                 pillTone
               )}
               aria-label={pillTooltip}
             >
               {hasError || !isBleSupported ? (
-                <AlertTriangle className="h-3.5 w-3.5" />
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              ) : isConnecting ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin" />
               ) : (
-                <Bluetooth className="h-3.5 w-3.5" />
+                <>
+                  <span
+                    className={cn(
+                      'hidden h-2 w-2 shrink-0 rounded-full sm:inline-block',
+                      isConnected ? 'bg-success' : 'bg-muted-foreground/65'
+                    )}
+                    aria-hidden="true"
+                  />
+                  <Bluetooth className="h-3.5 w-3.5 shrink-0" />
+                </>
               )}
-              <span>{pillLabel}</span>
+              <span className="sm:hidden">{compactPillLabel}</span>
+              <span className="hidden sm:inline">{pillLabel}</span>
             </button>
 
             <Button
+              variant="outline"
+              size="md"
+              onClick={onOpenVoiceSettings}
+              aria-label="Open voice and speech settings"
+              className="hidden sm:inline-flex shrink-0 px-3 text-xs"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>{voiceMuted ? 'Muted' : `Voice ${voiceRate.toFixed(1)}×`}</span>
+            </Button>
+
+            <Button
               variant="ghost"
-              size="icon-touch"
+              size="icon"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="shrink-0"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
           </div>
         </div>
 
-        {/* Mode Switcher */}
-        <ModeSwitcher mode={mode} onModeChange={onModeChange} className="w-full md:w-auto" />
+        {/* Navigation row: 3 views on mobile beside Voice button, centered single bar on desktop */}
+        <div className="flex items-center gap-1.5 lg:contents">
+          <ViewSwitcher
+            activeView={activeView}
+            onViewChange={onViewChange}
+            className="flex-1 lg:flex-initial"
+          />
 
-        {/* Desktop status + theme controls */}
-        <div className="hidden items-center gap-2 md:flex">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={onOpenVoiceSettings}
+            aria-label="Open voice and speech settings"
+            className="shrink-0 sm:hidden"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {/* Desktop utility controls */}
+        <div className="hidden shrink-0 items-center gap-2 lg:flex">
           {!isConnected && demoEnabled && onToggleDemo && (
             <Tooltip
               content={
@@ -232,13 +309,13 @@ export function Header({
                 aria-pressed={demoActive}
                 aria-label={demoActive ? 'Stop Demo Mode' : 'Launch Demo Mode'}
                 className={cn(
-                  'inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                  'inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.985]',
                   demoActive
-                    ? 'border-warning/45 bg-warning/15 text-warning-foreground'
-                    : 'border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-accent'
+                    ? 'border-dashed border-info/55 bg-info/12 text-info-text'
+                    : 'border-input bg-card text-foreground hover:border-primary/60 hover:bg-accent'
                 )}
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
                 <span>{demoActive ? 'Demo Mode On' : 'Demo Mode'}</span>
               </button>
             </Tooltip>
@@ -250,18 +327,42 @@ export function Header({
               disabled={isConnecting}
               onClick={handleStatusClick}
               className={cn(
-                'inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.985]',
                 pillTone
               )}
               aria-label={pillTooltip}
             >
               {hasError || !isBleSupported ? (
-                <AlertTriangle className="h-3.5 w-3.5" />
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              ) : isConnecting ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 motion-safe:animate-spin" />
               ) : (
-                <Bluetooth className="h-3.5 w-3.5" />
+                <>
+                  <span
+                    className={cn(
+                      'h-2 w-2 shrink-0 rounded-full',
+                      isConnected ? 'bg-success' : 'bg-muted-foreground/65'
+                    )}
+                    aria-hidden="true"
+                  />
+                  <Bluetooth className="h-3.5 w-3.5 shrink-0" />
+                </>
               )}
               <span>{pillLabel}</span>
             </button>
+          </Tooltip>
+
+          <Tooltip content="Voice language, speed, volume & workspace settings" side="bottom">
+            <Button
+              variant="outline"
+              size="md"
+              onClick={onOpenVoiceSettings}
+              aria-label="Open voice and speech settings"
+              className="px-3 text-xs"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>{voiceMuted ? 'Voice (Muted)' : `Voice · ${voiceRate.toFixed(1)}×`}</span>
+            </Button>
           </Tooltip>
 
           <Tooltip
@@ -270,9 +371,10 @@ export function Header({
           >
             <Button
               variant="ghost"
-              size="icon-touch"
+              size="icon"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="shrink-0"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>

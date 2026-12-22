@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { History, BookOpen, Settings2, AlertTriangle, RefreshCw, Volume2 } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Volume2 } from 'lucide-react';
 
-import { Header } from '../components/layout/Header';
+import { Header, type AppView } from '../components/layout/Header';
 import { TeamFooter } from '../components/layout/TeamFooter';
 import { TranslationDisplay } from '../components/dashboard/TranslationDisplay';
 import { PhraseBuilder } from '../components/dashboard/PhraseBuilder';
@@ -11,26 +11,30 @@ import { DeviceStatusCard } from '../components/dashboard/DeviceStatus';
 import { DiagnosticsPanel } from '../components/dashboard/DiagnosticsPanel';
 import { TranslationHistory } from '../components/dashboard/TranslationHistory';
 import { GestureLibrary } from '../components/dashboard/GestureLibrary';
-import { VoiceSettingsPanel } from '../components/dashboard/VoiceSettings';
+import { VoiceSettingsDrawer } from '../components/dashboard/VoiceSettingsDrawer';
 
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/Tabs';
 import { TooltipProvider } from '../components/ui/Tooltip';
 
 import { useTheme } from '../hooks/useTheme';
 import { useSpeech } from '../hooks/useSpeech';
 import { useGestureData } from '../hooks/useGestureData';
 import { useSettings } from '../hooks/useSettings';
-import type { WorkspaceMode } from '../types';
+import { usePersonalPhrases } from '../hooks/usePersonalPhrases';
 
 export function Dashboard() {
-  const [mode, setMode] = useState<WorkspaceMode>('communication');
+  const [activeView, setActiveView] = useState<AppView>('speak');
+  const [voiceDrawerOpen, setVoiceDrawerOpen] = useState(false);
   const [bleNoticeDismissed, setBleNoticeDismissed] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const {
     speak,
+    previewVoice,
     stop,
     isSpeaking,
     isLoading: isLoadingSpeech,
+    speechStatus,
+    lastSpokenAttempt,
+    lastConfirmedAttempt,
     lastSpokenText,
     speechError,
     speechLogs,
@@ -40,8 +44,10 @@ export function Dashboard() {
     audioUnlocked,
     supported: speechSupported,
     availableVoices,
+    voicesLoaded,
     hasAnyVoices,
     getMatchingVoicesCount,
+    getResolvedVoice,
     playRecognitionChime,
   } = useSpeech();
   const {
@@ -57,6 +63,7 @@ export function Dashboard() {
     pushGesture,
     clearHistory,
     clearPhrase,
+    appendPhraseWord,
     backspacePhrase,
     clearSimulatedTelemetry,
     clearBleLogs,
@@ -70,7 +77,30 @@ export function Dashboard() {
     stopDemoAutoLoop,
   } = useGestureData();
   const { settings, updateSettings, updateVoiceSettings } = useSettings();
+  const {
+    customPhrases,
+    favouriteIds,
+    lastDeleted,
+    storageNotice,
+    addPhrase,
+    editPhrase,
+    deletePhrase,
+    undoDelete,
+    dismissUndo,
+    dismissStorageNotice,
+    toggleFavourite,
+    isFavourite,
+  } = usePersonalPhrases();
   const prevGestureId = useRef<string | null>(null);
+  const voiceOpenerRef = useRef<HTMLElement | null>(null);
+
+  const openVoiceSettings = () => {
+    voiceOpenerRef.current =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setVoiceDrawerOpen(true);
+  };
 
   useEffect(() => {
     if (!settings.demoMode && demoActive) {
@@ -84,7 +114,7 @@ export function Dashboard() {
 
       const allowAutoSpeak = currentGesture.shouldAutoSpeak !== false;
       if (allowAutoSpeak && settings.voice.autoSpeak && speechSupported) {
-        speak(currentGesture.label, settings.voice);
+        speak(currentGesture.label, settings.voice, { tagId: currentGesture.id });
       }
 
       if (allowAutoSpeak && settings.audioFeedback) {
@@ -109,7 +139,7 @@ export function Dashboard() {
     if (reading) {
       prevGestureId.current = reading.id;
       if (settings.voice.autoSpeak && speechSupported) {
-        speak(reading.label, settings.voice);
+        speak(reading.label, settings.voice, { tagId: reading.id });
       }
       if (settings.audioFeedback) {
         playRecognitionChime();
@@ -123,7 +153,7 @@ export function Dashboard() {
     if (reading) {
       prevGestureId.current = reading.id;
       if (settings.voice.autoSpeak && speechSupported) {
-        speak(reading.label, settings.voice);
+        speak(reading.label, settings.voice, { tagId: reading.id });
       }
       if (settings.audioFeedback) {
         playRecognitionChime();
@@ -137,7 +167,7 @@ export function Dashboard() {
     if (reading) {
       prevGestureId.current = reading.id;
       if (settings.voice.autoSpeak && speechSupported) {
-        speak(reading.label, settings.voice);
+        speak(reading.label, settings.voice, { tagId: reading.id });
       }
       if (settings.audioFeedback) {
         playRecognitionChime();
@@ -162,7 +192,7 @@ export function Dashboard() {
       if (reading) {
         prevGestureId.current = reading.id;
         if (settings.voice.autoSpeak && speechSupported) {
-          speak(reading.label, settings.voice);
+          speak(reading.label, settings.voice, { tagId: reading.id });
         }
         if (settings.audioFeedback) {
           playRecognitionChime();
@@ -173,7 +203,7 @@ export function Dashboard() {
 
   const handleManualSpeak = () => {
     unlockAudio({ silentSpeech: false });
-    if (currentGesture) speak(currentGesture.label, settings.voice);
+    if (currentGesture) speak(currentGesture.label, settings.voice, { tagId: currentGesture.id });
   };
 
   const handlePhraseSpeak = (phrase: string) => {
@@ -188,14 +218,31 @@ export function Dashboard() {
 
   const handleTestVoice = () => {
     unlockAudio({ silentSpeech: false });
-    speak('Voxera voice output is active.', settings.voice);
+    previewVoice('Voxera voice output is active.', settings.voice);
   };
 
   const matchingVoicesCount = getMatchingVoicesCount(settings.voice.language);
+  const resolvedVoice = getResolvedVoice(settings.voice.language, settings.voice.voiceURI);
+  const shortVoiceName = resolvedVoice
+    ? resolvedVoice.name.split(' - ')[0].slice(0, 22)
+    : 'Default';
+  const voicePitch = settings.voice.pitch ?? 1.0;
+  const voiceSummary =
+    settings.voice.volume === 0
+      ? 'Muted (0%)'
+      : `${shortVoiceName} · ${settings.voice.rate.toFixed(1)}×${
+          Math.abs(voicePitch - 1.0) > 0.01 ? ` · P${voicePitch.toFixed(1)}` : ''
+        }`;
 
   return (
     <TooltipProvider>
       <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-md"
+        >
+          Skip to main content
+        </a>
         <Header
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -206,15 +253,22 @@ export function Dashboard() {
           demoEnabled={settings.demoMode}
           demoActive={demoActive}
           onToggleDemo={handleToggleDemo}
-          mode={mode}
-          onModeChange={setMode}
+          activeView={activeView}
+          onViewChange={setActiveView}
+          onOpenVoiceSettings={openVoiceSettings}
+          voiceRate={settings.voice.rate}
+          voiceMuted={settings.voice.volume === 0}
         />
 
-        <main className="mx-auto w-full max-w-screen-xl flex-1 px-4 py-4 md:px-6 md:py-5">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-screen-xl flex-1 px-4 py-5 focus:outline-none md:px-6 md:py-6"
+        >
           {!audioUnlocked && speechSupported && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-accent/60 px-3.5 py-2.5 text-xs text-foreground">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-info/45 bg-info/10 px-3.5 py-2 text-xs text-foreground">
               <div className="flex items-center gap-2">
-                <Volume2 className="h-4 w-4 shrink-0 text-primary-text" />
+                <Volume2 className="h-4 w-4 shrink-0 text-info-text" />
                 <span>
                   Click <strong>Enable Voice Audio</strong> (or anywhere on the page) to allow hands-free BLE &amp; Demo speech output.
                 </span>
@@ -222,19 +276,19 @@ export function Dashboard() {
               <button
                 type="button"
                 onClick={() => unlockAudio({ silentSpeech: true })}
-                className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                className="inline-flex min-h-[44px] items-center rounded-md bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90"
               >
                 Enable Voice Audio
               </button>
             </div>
           )}
-          {mode === 'communication' ? (
-            /* Communication Mode: focused on translated message + quick phrases side by side */
-            <div className="space-y-4">
+
+          {activeView === 'speak' ? (
+            <div key="view-speak" className="space-y-4 motion-safe:animate-dashboard-enter">
               {!isBleSupported && !bleNoticeDismissed && (
                 <div
                   role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-xs text-warning-foreground"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/55 bg-warning/12 px-3.5 py-2.5 text-xs text-warning-foreground"
                 >
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -246,7 +300,7 @@ export function Dashboard() {
                   <button
                     type="button"
                     onClick={() => setBleNoticeDismissed(true)}
-                    className="font-medium underline underline-offset-2 hover:opacity-80"
+                    className="inline-flex min-h-[44px] items-center px-2 font-medium underline underline-offset-2 hover:opacity-80"
                   >
                     Dismiss
                   </button>
@@ -256,7 +310,7 @@ export function Dashboard() {
               {deviceStatus.connectionError && !deviceStatus.connected && (
                 <div
                   role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-urgent/30 bg-urgent/10 px-3.5 py-2.5 text-xs text-urgent-text"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-urgent/45 bg-urgent/10 px-3.5 py-2.5 text-xs text-urgent-text"
                 >
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -267,7 +321,7 @@ export function Dashboard() {
                       <button
                         type="button"
                         onClick={handleReconnectGlove}
-                        className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-80"
+                        className="inline-flex min-h-[44px] items-center gap-1 px-2 font-semibold underline underline-offset-2 hover:opacity-80"
                       >
                         <RefreshCw className="h-3 w-3" />
                         <span>Reconnect</span>
@@ -275,8 +329,8 @@ export function Dashboard() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setMode('diagnostics')}
-                      className="font-medium underline underline-offset-2 hover:opacity-80"
+                      onClick={() => setActiveView('diagnostics')}
+                      className="inline-flex min-h-[44px] items-center px-2 font-medium underline underline-offset-2 hover:opacity-80"
                     >
                       Diagnostics
                     </button>
@@ -284,104 +338,101 @@ export function Dashboard() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
-              {/* Left: Primary message + phrase builder */}
-              <div className="space-y-4">
-                <TranslationDisplay
-                  gesture={currentGesture}
-                  isSpeaking={isSpeaking}
-                  isLoadingSpeech={isLoadingSpeech}
-                  lastSpokenText={lastSpokenText}
-                  speechError={speechError}
-                  onClearSpeechError={clearSpeechError}
-                  speechSupported={speechSupported}
-                  showConfidence={settings.showConfidence}
-                  onSpeak={handleManualSpeak}
-                  onStop={stop}
-                />
-
-                {settings.demoMode && demoActive && !deviceStatus.connected && (
-                  <DemoPanel
-                    onSimulate={handleSimulate}
-                    demoActive={demoActive}
-                    isAutoPlaying={isDemoAutoPlaying}
-                    onStartDemo={handleStartDemo}
-                    onStopDemo={stopDemoMode}
-                    onToggleAutoPlay={handleToggleAutoDemo}
-                  />
-                )}
-
-                {settings.phraseBuilderMode && (
-                  <PhraseBuilder
-                    words={phraseWords}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_420px]">
+                {/* Primary Communication Stage, Sentence Composer & History */}
+                <div className="min-w-0 space-y-4">
+                  <TranslationDisplay
+                    gesture={currentGesture}
+                    speechStatus={speechStatus}
                     isSpeaking={isSpeaking}
+                    isLoadingSpeech={isLoadingSpeech}
+                    lastSpokenAttempt={lastSpokenAttempt}
+                    lastConfirmedAttempt={lastConfirmedAttempt}
+                    lastSpokenText={lastSpokenText}
+                    speechError={speechError}
+                    onClearSpeechError={clearSpeechError}
                     speechSupported={speechSupported}
-                    onSpeak={handlePhraseSpeak}
+                    showConfidence={settings.showConfidence}
+                    deviceConnected={deviceStatus.connected}
+                    voiceSummary={voiceSummary}
+                    onOpenVoiceSettings={openVoiceSettings}
+                    onSpeak={handleManualSpeak}
                     onStop={stop}
-                    onBackspace={backspacePhrase}
-                    onClear={clearPhrase}
                   />
-                )}
-              </div>
 
-              {/* Right: Quick phrases alongside main translation output + History/Gestures/Settings */}
-              <div className="space-y-4">
-                <QuickPhrases onSelectPhrase={handleManualPhrase} />
+                  {settings.phraseBuilderMode && (
+                    <PhraseBuilder
+                      words={phraseWords}
+                      speechStatus={speechStatus}
+                      isSpeaking={isSpeaking}
+                      isLoadingSpeech={isLoadingSpeech}
+                      lastSpokenAttempt={lastSpokenAttempt}
+                      lastConfirmedAttempt={lastConfirmedAttempt}
+                      speechSupported={speechSupported}
+                      customPhrases={customPhrases}
+                      onSpeak={handlePhraseSpeak}
+                      onStop={stop}
+                      onBackspace={backspacePhrase}
+                      onClear={clearPhrase}
+                      onAppendWord={appendPhraseWord}
+                      onSaveCustomPhrase={addPhrase}
+                    />
+                  )}
 
-                <aside aria-label="History, gesture reference, and speech settings">
-                  <Tabs defaultValue="history" className="w-full">
-                    <TabsList className="grid h-auto w-full grid-cols-3">
-                      <TabsTrigger value="history" className="min-h-[38px] gap-1.5 py-1.5">
-                        <History className="h-3.5 w-3.5" />
-                        <span className="text-xs">History</span>
-                      </TabsTrigger>
-                      <TabsTrigger value="library" className="min-h-[38px] gap-1.5 py-1.5">
-                        <BookOpen className="h-3.5 w-3.5" />
-                        <span className="text-xs">Gestures</span>
-                      </TabsTrigger>
-                      <TabsTrigger value="settings" className="min-h-[38px] gap-1.5 py-1.5">
-                        <Settings2 className="h-3.5 w-3.5" />
-                        <span className="text-xs">Settings</span>
-                      </TabsTrigger>
-                    </TabsList>
+                  {settings.demoMode && demoActive && !deviceStatus.connected && (
+                    <DemoPanel
+                      onSimulate={handleSimulate}
+                      demoActive={demoActive}
+                      isAutoPlaying={isDemoAutoPlaying}
+                      onStartDemo={handleStartDemo}
+                      onStopDemo={stopDemoMode}
+                      onToggleAutoPlay={handleToggleAutoDemo}
+                    />
+                  )}
 
-                    <div className="mt-2.5 rounded-xl border border-border bg-card p-4 shadow-xs">
-                      <TabsContent value="history" className="mt-0">
-                        <TranslationHistory
-                          history={history}
-                          onClear={clearHistory}
-                          onReplay={speechSupported ? handleReplay : undefined}
-                          showConfidence={settings.showConfidence}
-                        />
-                      </TabsContent>
+                  <TranslationHistory
+                    history={history}
+                    onClear={clearHistory}
+                    onReplay={speechSupported ? handleReplay : undefined}
+                    showConfidence={settings.showConfidence}
+                  />
+                </div>
 
-                      <TabsContent value="library" className="mt-0">
-                        <GestureLibrary
-                          onTestGesture={label => handleSimulate(label, 0.96, 24)}
-                        />
-                      </TabsContent>
-
-                      <TabsContent value="settings" className="mt-0">
-                        <VoiceSettingsPanel
-                          settings={settings}
-                          availableVoices={availableVoices}
-                          hasAnyVoices={hasAnyVoices}
-                          matchingVoicesCount={matchingVoicesCount}
-                          onUpdateVoice={updateVoiceSettings}
-                          onUpdateApp={updateSettings}
-                          onTestVoice={handleTestVoice}
-                        />
-                      </TabsContent>
-                    </div>
-                  </Tabs>
-                </aside>
-              </div>
+                {/* Right: Interactive Phrase Deck */}
+                <div className="min-w-0">
+                  <QuickPhrases
+                    onSelectPhrase={handleManualPhrase}
+                    onAppendToComposer={appendPhraseWord}
+                    activePhraseLabel={currentGesture?.label ?? null}
+                    customPhrases={customPhrases}
+                    favouriteIds={favouriteIds}
+                    isFavourite={isFavourite}
+                    onToggleFavourite={toggleFavourite}
+                    onAddCustomPhrase={addPhrase}
+                    onEditCustomPhrase={editPhrase}
+                    onDeleteCustomPhrase={deletePhrase}
+                    lastDeleted={lastDeleted}
+                    onUndoDelete={undoDelete}
+                    onDismissUndo={dismissUndo}
+                    storageNotice={storageNotice}
+                    onDismissStorageNotice={dismissStorageNotice}
+                  />
+                </div>
               </div>
             </div>
+          ) : activeView === 'gestures' ? (
+            <div key="view-gestures" className="motion-safe:animate-dashboard-enter">
+              <GestureLibrary
+                onTestGesture={label => handleSimulate(label, 0.96, 24)}
+                onJumpToSpeak={() => setActiveView('speak')}
+              />
+            </div>
           ) : (
-            /* Diagnostics Mode: all hardware status, simulated gesture controls, metrics & Phase 3 prep */
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
-              <div className="space-y-4">
+            <div
+              key="view-diagnostics"
+              className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_390px] motion-safe:animate-dashboard-enter"
+            >
+              <div className="min-w-0 space-y-4">
                 {settings.demoMode ? (
                   <DemoPanel
                     onSimulate={handleSimulate}
@@ -392,21 +443,26 @@ export function Dashboard() {
                     onToggleAutoPlay={handleToggleAutoDemo}
                   />
                 ) : (
-                  <div className="rounded-xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
-                    Simulator controls are turned off in Settings. Enable <strong>Simulator controls</strong> to preview mock glove gestures.
+                  <div className="rounded-lg border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
+                    Simulator controls are turned off in Voice Settings. Enable <strong>Simulator controls</strong> to preview mock glove gestures.
                   </div>
                 )}
 
                 <TranslationDisplay
                   compact
                   gesture={currentGesture}
+                  speechStatus={speechStatus}
                   isSpeaking={isSpeaking}
                   isLoadingSpeech={isLoadingSpeech}
+                  lastSpokenAttempt={lastSpokenAttempt}
+                  lastConfirmedAttempt={lastConfirmedAttempt}
                   lastSpokenText={lastSpokenText}
                   speechError={speechError}
                   onClearSpeechError={clearSpeechError}
                   speechSupported={speechSupported}
                   showConfidence={settings.showConfidence}
+                  deviceConnected={deviceStatus.connected}
+                  voiceSummary={voiceSummary}
                   onSpeak={handleManualSpeak}
                   onStop={stop}
                 />
@@ -426,13 +482,17 @@ export function Dashboard() {
                   speechError={speechError}
                   speechLogs={speechLogs}
                   onClearSpeechLogs={clearSpeechLogs}
+                  onOpenVoiceSettings={openVoiceSettings}
                   isBleSupported={isBleSupported}
                   bleSupportReason={bleSupportReason}
                 />
               </div>
 
-              <aside aria-label="Device status and flex sensor telemetry" className="lg:sticky lg:top-20 lg:self-start">
-                <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
+              <aside
+                aria-label="Device status and flex sensor telemetry"
+                className="min-w-0 lg:sticky lg:top-20 lg:self-start"
+              >
+                <div className="rounded-lg border border-border bg-card p-4 shadow-xs sm:p-5">
                   <DeviceStatusCard
                     status={deviceStatus}
                     isBleSupported={isBleSupported}
@@ -449,6 +509,26 @@ export function Dashboard() {
             </div>
           )}
         </main>
+
+        <VoiceSettingsDrawer
+          open={voiceDrawerOpen}
+          onOpenChange={setVoiceDrawerOpen}
+          returnFocusRef={voiceOpenerRef}
+          settings={settings}
+          speechSupported={speechSupported}
+          speechStatus={speechStatus}
+          speechError={speechError}
+          isPreviewing={Boolean(lastSpokenAttempt?.isPreview)}
+          availableVoices={availableVoices}
+          voicesLoaded={voicesLoaded}
+          hasAnyVoices={hasAnyVoices}
+          matchingVoicesCount={matchingVoicesCount}
+          onUpdateVoice={updateVoiceSettings}
+          onUpdateApp={updateSettings}
+          onTestVoice={handleTestVoice}
+          onStopVoice={stop}
+          onClearSpeechError={clearSpeechError}
+        />
 
         <TeamFooter />
       </div>

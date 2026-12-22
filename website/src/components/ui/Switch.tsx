@@ -18,20 +18,21 @@ export function Switch({ className, onChange, onCheckedChange, checked, ...props
       checked={checked}
       onCheckedChange={onChange ?? onCheckedChange}
       className={cn(
-        'peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent',
-        'transition-colors duration-150',
+        'peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-input',
+        'transition-colors duration-150 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        'data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted',
+        'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted',
         className
       )}
       {...props}
     >
       <SwitchPrimitive.Thumb
         className={cn(
-          'pointer-events-none block h-4 w-4 rounded-full bg-white shadow-sm',
-          'ring-0 transition-transform duration-150',
-          'data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0'
+          'pointer-events-none block h-4 w-4 rounded-full shadow-sm',
+          'ring-0 transition-transform duration-150 ease-out',
+          'data-[state=checked]:translate-x-4 data-[state=checked]:bg-primary-foreground',
+          'data-[state=unchecked]:translate-x-0 data-[state=unchecked]:bg-muted-foreground'
         )}
       />
     </SwitchPrimitive.Root>

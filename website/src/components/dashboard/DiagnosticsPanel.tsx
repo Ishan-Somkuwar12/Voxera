@@ -1,5 +1,5 @@
-import { Activity, Volume2, Bluetooth, Sliders } from 'lucide-react';
-import { Badge } from '../ui/Badge';
+import { useState } from 'react';
+import { Activity, Volume2, Bluetooth, Sliders, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { resolveBestSpeechVoice } from '../../hooks/useSpeech';
 import {
@@ -9,6 +9,7 @@ import {
   FLEX_CALIBRATION,
   SNAP_GESTURE_CONFIG,
 } from '../../services/ble';
+import { cn } from '../../lib/utils';
 import type {
   BlePacketLogEntry,
   DeviceStatus,
@@ -32,6 +33,7 @@ interface DiagnosticsPanelProps {
   speechError?: string | null;
   speechLogs?: SpeechLogEntry[];
   onClearSpeechLogs?: () => void;
+  onOpenVoiceSettings?: () => void;
   isBleSupported: boolean;
   bleSupportReason?: string;
 }
@@ -51,9 +53,13 @@ export function DiagnosticsPanel({
   speechError,
   speechLogs = [],
   onClearSpeechLogs,
+  onOpenVoiceSettings,
   isBleSupported,
   bleSupportReason,
 }: DiagnosticsPanelProps) {
+  const [protocolOpen, setProtocolOpen] = useState(true);
+  const [logsOpen, setLogsOpen] = useState(true);
+
   const hasMetrics =
     currentGesture?.source === 'device' || currentGesture?.source === 'simulated';
   const resolvedVoice = resolveBestSpeechVoice(
@@ -68,23 +74,34 @@ export function DiagnosticsPanel({
   return (
     <section
       aria-label="Recognition and system diagnostics"
-      className="rounded-xl border border-border bg-card p-4 shadow-xs"
+      className="rounded-lg border border-border bg-card p-5 shadow-xs"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-primary-text" />
-          <h2 className="text-sm font-semibold text-foreground">
+          <Activity className="h-4 w-4 text-primary-text" aria-hidden="true" />
+          <h2 className="font-heading text-base font-bold tracking-tight text-foreground">
             System &amp; Recognition Diagnostics
           </h2>
         </div>
-        <Badge variant="outline">Phase 3 · BLE</Badge>
+        {onOpenVoiceSettings && (
+          <Button
+            variant="outline"
+            size="md"
+            onClick={onOpenVoiceSettings}
+            className="px-3 text-xs"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Configure Voice</span>
+          </Button>
+        )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1 rounded-lg border border-border bg-muted/30 p-3">
-          <p className="text-xs font-medium text-muted-foreground">Last Input Event</p>
+      {/* Primary Live State Summaries */}
+      <div className="grid gap-5 border-t border-border/70 pt-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-foreground">Last Input Event</p>
           {currentGesture ? (
-            <div className="space-y-0.5 text-xs">
+            <div className="space-y-1 text-xs">
               <p className="font-semibold text-foreground">{currentGesture.label}</p>
               <p className="text-muted-foreground">
                 Source:{' '}
@@ -126,30 +143,18 @@ export function DiagnosticsPanel({
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>Speech Engine Status</span>
-            </div>
-            {speechLogs.length > 0 && onClearSpeechLogs && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onClearSpeechLogs}
-                className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-              >
-                Clear Log
-              </Button>
-            )}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Volume2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>Speech Engine Status</span>
           </div>
-          <div className="space-y-0.5 text-xs">
+          <div className="space-y-1 text-xs">
             <p className="text-muted-foreground">
               Engine:{' '}
               <span className="font-medium text-foreground">Web Speech API (Browser Native)</span>
             </p>
             <p className="text-muted-foreground">
-              Browser Support:{' '}
+              Support:{' '}
               <span className="font-medium text-foreground">
                 {speechSupported ? 'Available' : 'Unavailable'}
               </span>
@@ -172,6 +177,11 @@ export function DiagnosticsPanel({
               </span>
             </p>
             <p className="tabular text-muted-foreground">
+              Tuning:{' '}
+              <span className="font-medium text-foreground">
+                {voiceSettings.rate.toFixed(1)}× speed · {(voiceSettings.pitch ?? 1.0).toFixed(1)}× pitch
+              </span>
+              {' · '}
               Volume:{' '}
               <span
                 className={
@@ -195,191 +205,244 @@ export function DiagnosticsPanel({
             )}
           </div>
         </div>
-
-        <div className="space-y-1 rounded-lg border border-border bg-muted/30 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Bluetooth className="h-3.5 w-3.5" />
-            <span>ESP32 BLE Protocol</span>
-          </div>
-          <div className="space-y-0.5 text-xs">
-            <p className="text-muted-foreground">
-              Web Bluetooth:{' '}
-              <span className="font-medium text-foreground">
-                {isBleSupported ? 'Supported' : 'Unavailable in browser'}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Device:{' '}
-              <span className="font-mono font-medium text-foreground">
-                {deviceStatus.deviceName ?? BLE_DEVICE_NAME}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              State:{' '}
-              <span className="font-medium capitalize text-foreground">
-                {deviceStatus.connectionState}
-                {deviceStatus.unexpectedDisconnect ? ' (unexpected drop)' : ''}
-              </span>
-            </p>
-            <p className="tabular text-muted-foreground">
-              Notify Packets:{' '}
-              <span className="font-medium text-foreground">
-                {deviceStatus.bleNotificationCount}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Service:{' '}
-              <span className="break-all font-mono text-[11px] text-foreground">
-                {BLE_SERVICE_UUID}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Characteristic:{' '}
-              <span className="break-all font-mono text-[11px] text-foreground">
-                {BLE_CHARACTERISTIC_UUID}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Last Gesture:{' '}
-              <span className="font-mono font-medium text-foreground">
-                {deviceStatus.lastGesturePacket
-                  ? `${deviceStatus.lastGesturePacket.code} (${deviceStatus.lastGesturePacket.label})`
-                  : 'None'}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Last Raw ADC:{' '}
-              <span className="font-mono font-medium text-foreground">
-                {deviceStatus.rawFlexAdc
-                  ? `[${deviceStatus.rawFlexAdc.thumb}, ${deviceStatus.rawFlexAdc.index}, ${deviceStatus.rawFlexAdc.middle}, ${deviceStatus.rawFlexAdc.ring}, ${deviceStatus.rawFlexAdc.pinky}]`
-                  : 'None'}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Snapped ADC:{' '}
-              <span className="font-mono font-medium text-foreground">
-                {deviceStatus.snappedFlexAdc
-                  ? `[${deviceStatus.snappedFlexAdc.thumb}, ${deviceStatus.snappedFlexAdc.index}, ${deviceStatus.snappedFlexAdc.middle}, ${deviceStatus.snappedFlexAdc.ring}, ${deviceStatus.snappedFlexAdc.pinky}]`
-                  : 'None'}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Last UTF-8:{' '}
-              <span className="font-mono font-medium text-foreground">
-                {deviceStatus.lastBleMessage?.raw ?? 'None'}
-              </span>
-            </p>
-            {deviceStatus.bleProtocolError && (
-              <p className="pt-1 leading-snug text-urgent-text">
-                {deviceStatus.bleProtocolError}
-              </p>
-            )}
-            {!isBleSupported && bleSupportReason && (
-              <p className="pt-1 leading-snug text-warning-foreground">{bleSupportReason}</p>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-1 rounded-lg border border-dashed border-border bg-muted/30 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Sliders className="h-3.5 w-3.5" />
-            <span>Flex Calibration &amp; Audio</span>
-          </div>
-          <div className="space-y-0.5 text-xs">
-            <p className="text-muted-foreground">
-              Sensors: <span className="font-medium text-foreground">5 Flex Sensors Only (T/I/M/R/L)</span>
-            </p>
-            <p className="text-muted-foreground">
-              Calibration:{' '}
-              <span className="font-medium capitalize text-foreground">
-                {deviceStatus.calibrationStatus}
-              </span>{' '}
-              <span className="font-mono text-[11px] text-muted-foreground">
-                (±{FLEX_CALIBRATION.tolerance} tol · {SNAP_GESTURE_CONFIG.stabilityCount}x stable)
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              Hardware Audio: <span className="font-medium text-foreground">DFPlayer Mini (Planned)</span>
-            </p>
-          </div>
-        </div>
       </div>
 
-      {(blePacketLogs.length > 0 || deviceStatus.connected) && (
-        <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              BLE Packet Log
-            </p>
-            <div className="flex items-center gap-1.5">
-              {deviceStatus.connected && onReadBleNow && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onReadBleNow}
-                  className="h-6 px-1.5 text-[11px] text-primary-text"
-                >
-                  Read Characteristic
-                </Button>
+      {/* Expandable BLE GATT & Calibration Specs */}
+      <div className="mt-5 border-t border-border/70 pt-3">
+        <button
+          type="button"
+          onClick={() => setProtocolOpen(o => !o)}
+          aria-expanded={protocolOpen}
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md px-1 text-left text-xs font-semibold text-foreground hover:text-primary-text"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Bluetooth className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
+            <span>ESP32 BLE Protocol &amp; Calibration Reference</span>
+          </span>
+          <ChevronDown
+            className={cn(
+              'h-4 w-4 text-muted-foreground transition-transform duration-150 ease-out',
+              protocolOpen && 'rotate-180'
+            )}
+            aria-hidden="true"
+          />
+        </button>
+
+        {protocolOpen && (
+          <div className="mt-2 grid gap-5 pb-1 sm:grid-cols-2 motion-safe:animate-panel-enter">
+            <div className="space-y-1 text-xs">
+              <p className="text-muted-foreground">
+                Web Bluetooth:{' '}
+                <span className="font-medium text-foreground">
+                  {isBleSupported ? 'Supported' : 'Unavailable in browser'}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Device:{' '}
+                <span className="font-mono font-medium text-foreground">
+                  {deviceStatus.deviceName ?? BLE_DEVICE_NAME}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                State:{' '}
+                <span className="font-medium capitalize text-foreground">
+                  {deviceStatus.connectionState}
+                  {deviceStatus.unexpectedDisconnect ? ' (unexpected drop)' : ''}
+                </span>
+              </p>
+              <p className="tabular text-muted-foreground">
+                Notify Packets:{' '}
+                <span className="font-medium text-foreground">
+                  {deviceStatus.bleNotificationCount}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Service:{' '}
+                <span className="break-all font-mono text-xs text-foreground">
+                  {BLE_SERVICE_UUID}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Characteristic:{' '}
+                <span className="break-all font-mono text-xs text-foreground">
+                  {BLE_CHARACTERISTIC_UUID}
+                </span>
+              </p>
+              {deviceStatus.bleProtocolError && (
+                <p className="pt-1 leading-snug text-urgent-text">
+                  {deviceStatus.bleProtocolError}
+                </p>
               )}
-              {blePacketLogs.length > 0 && onClearBleLogs && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onClearBleLogs}
-                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-                >
-                  Clear
-                </Button>
+              {!isBleSupported && bleSupportReason && (
+                <p className="pt-1 leading-snug text-warning-foreground">{bleSupportReason}</p>
               )}
             </div>
-          </div>
-          {blePacketLogs.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Waiting for BLE notifications…</p>
-          ) : (
-            <ul className="max-h-32 space-y-1 overflow-y-auto scrollbar-thin font-mono text-[11px]">
-              {blePacketLogs.map(entry => (
-                <li
-                  key={entry.id}
-                  className={entry.ok ? 'text-muted-foreground' : 'text-urgent-text'}
-                >
-                  [{new Date(entry.timestamp).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit',
-                  })}] {entry.transport.toUpperCase()} {entry.raw} → {entry.summary}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
 
-      {speechLogs.length > 0 && (
-        <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3">
-          <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-            Speech Synthesis Log
-          </p>
-          <ul className="max-h-28 space-y-1 overflow-y-auto scrollbar-thin font-mono text-[11px]">
-            {speechLogs.map(entry => (
-              <li
-                key={entry.id}
-                className={
-                  entry.level === 'error'
-                    ? 'text-urgent-text'
-                    : entry.level === 'warn'
-                      ? 'text-warning-foreground'
-                      : 'text-muted-foreground'
-                }
-              >
-                [{new Date(entry.timestamp).toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                })}] {entry.level.toUpperCase()}: {entry.message}
-              </li>
-            ))}
-          </ul>
+            <div className="space-y-1 text-xs">
+              <div className="mb-1 flex items-center gap-1.5 font-medium text-foreground">
+                <Sliders className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                <span>Flex Calibration &amp; Telemetry Decode</span>
+              </div>
+              <p className="text-muted-foreground">
+                Sensors: <span className="font-medium text-foreground">5 Flex Sensors Only (T/I/M/R/L)</span>
+              </p>
+              <p className="text-muted-foreground">
+                Calibration:{' '}
+                <span className="font-medium capitalize text-foreground">
+                  {deviceStatus.calibrationStatus}
+                </span>{' '}
+                <span className="font-mono text-xs text-muted-foreground">
+                  (±{FLEX_CALIBRATION.tolerance} tol · {SNAP_GESTURE_CONFIG.stabilityCount}x stable)
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Last Gesture:{' '}
+                <span className="font-mono font-medium text-foreground">
+                  {deviceStatus.lastGesturePacket
+                    ? `${deviceStatus.lastGesturePacket.code} (${deviceStatus.lastGesturePacket.label})`
+                    : 'None'}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Last Raw ADC:{' '}
+                <span className="font-mono font-medium text-foreground">
+                  {deviceStatus.rawFlexAdc
+                    ? `[${deviceStatus.rawFlexAdc.thumb}, ${deviceStatus.rawFlexAdc.index}, ${deviceStatus.rawFlexAdc.middle}, ${deviceStatus.rawFlexAdc.ring}, ${deviceStatus.rawFlexAdc.pinky}]`
+                    : 'None'}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Snapped ADC:{' '}
+                <span className="font-mono font-medium text-foreground">
+                  {deviceStatus.snappedFlexAdc
+                    ? `[${deviceStatus.snappedFlexAdc.thumb}, ${deviceStatus.snappedFlexAdc.index}, ${deviceStatus.snappedFlexAdc.middle}, ${deviceStatus.snappedFlexAdc.ring}, ${deviceStatus.snappedFlexAdc.pinky}]`
+                    : 'None'}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Last UTF-8:{' '}
+                <span className="font-mono font-medium text-foreground">
+                  {deviceStatus.lastBleMessage?.raw ?? 'None'}
+                </span>
+              </p>
+              <p className="text-muted-foreground">
+                Hardware Audio: <span className="font-medium text-foreground">DFPlayer Mini (Planned)</span>
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Expandable Live Packet & Speech Synthesis Logs */}
+      {(blePacketLogs.length > 0 || deviceStatus.connected || speechLogs.length > 0) && (
+        <div className="mt-4 border-t border-border/70 pt-3">
+          <button
+            type="button"
+            onClick={() => setLogsOpen(o => !o)}
+            aria-expanded={logsOpen}
+            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md px-1 text-left text-xs font-semibold text-foreground hover:text-primary-text"
+          >
+            <span>
+              Runtime Event Logs ({blePacketLogs.length + speechLogs.length})
+            </span>
+            <ChevronDown
+              className={cn(
+                'h-4 w-4 text-muted-foreground transition-transform duration-150 ease-out',
+                logsOpen && 'rotate-180'
+              )}
+              aria-hidden="true"
+            />
+          </button>
+
+          {logsOpen && (
+            <div className="mt-2 space-y-4 motion-safe:animate-panel-enter">
+              {(blePacketLogs.length > 0 || deviceStatus.connected) && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-muted-foreground">BLE Packet Log</p>
+                    <div className="flex items-center gap-1.5">
+                      {deviceStatus.connected && onReadBleNow && (
+                        <Button
+                          variant="ghost"
+                          size="md"
+                          onClick={onReadBleNow}
+                          className="px-2.5 text-xs text-primary-text"
+                        >
+                          Read Characteristic
+                        </Button>
+                      )}
+                      {blePacketLogs.length > 0 && onClearBleLogs && (
+                        <Button
+                          variant="ghost"
+                          size="md"
+                          onClick={onClearBleLogs}
+                          className="px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        >
+                          Clear
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {blePacketLogs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Waiting for BLE notifications…</p>
+                  ) : (
+                    <ul className="max-h-36 space-y-1 overflow-y-auto scrollbar-thin rounded-md bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+                      {blePacketLogs.map(entry => (
+                        <li
+                          key={entry.id}
+                          className={entry.ok ? 'text-muted-foreground' : 'text-urgent-text'}
+                        >
+                          [{new Date(entry.timestamp).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          })}] {entry.transport.toUpperCase()} {entry.raw} → {entry.summary}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {speechLogs.length > 0 && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-muted-foreground">Speech Synthesis Log</p>
+                    {onClearSpeechLogs && (
+                      <Button
+                        variant="ghost"
+                        size="md"
+                        onClick={onClearSpeechLogs}
+                        className="px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        Clear Log
+                      </Button>
+                    )}
+                  </div>
+                  <ul className="max-h-32 space-y-1 overflow-y-auto scrollbar-thin rounded-md bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+                    {speechLogs.map(entry => (
+                      <li
+                        key={entry.id}
+                        className={
+                          entry.level === 'error'
+                            ? 'text-urgent-text'
+                            : entry.level === 'warn'
+                              ? 'text-warning-foreground'
+                              : 'text-muted-foreground'
+                        }
+                      >
+                        [{new Date(entry.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}] {entry.level.toUpperCase()}: {entry.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

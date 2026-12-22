@@ -2,6 +2,20 @@
 
 All notable changes to Voxera are documented in this file based on verified repository history and post-exhibition updates.
 
+## [Unreleased] — Phases P0–P4: Accessibility, Interface Redesign, Voice Reliability & Personalization
+
+### Added
+- **Gesture Reference Studio (`GestureLibrary.tsx` & `HandPostureSvg.tsx`):** Visual single-glove reference cards across all 20 documented poses with category filtering and quick test actions.
+- **Voice & Preferences Drawer (`VoiceSettingsDrawer.tsx`):** Slide-over configuration drawer with an **Active Voice** summary card, Speech Pitch (`0.5×–2.0×`) tuning, default reset, inline voice/status badges, and reliable `Escape` focus restoration.
+- **Personalization & Versioned Persistence (`personalPhrases.ts`, `usePersonalPhrases.ts`, `historyStorage.ts`):** Add, categorize (`Daily`, `Core`, `Needs`, `Urgent`, `People`), filter, edit, delete with accessible non-blocking Undo, and pin **Favourites** across both built-in `QUICK_PHRASES` and custom phrases with corruption recovery.
+- **Sentence Composer Integration (`PhraseBuilder.tsx`):** Quiet quick-insert custom-phrase chips inside Sentence Composer plus one-click saving of composed sentences to Custom Phrases.
+- **Speech Lifecycle & Chunking (`useSpeech.ts`):** Explicit `SpeechStatus` state machine (`idle`, `starting`, `speaking`, `stopped`, `completed`, `error`), monotonic session/attempt cancellation tokens preventing overlap/stale callbacks, and punctuation-preserving chunking for long phrases.
+- **Release Documentation, Notices & History Hygiene:** Added `website/tests/personalPhrases.test.mjs`, expanded `website/tests/speech.test.mjs` (`22` total passing tests), updated third-party notices for bundled `@radix-ui/react-dialog` dependencies, `tslib`, and `DM Sans` / `Manrope` / `JetBrains Mono` runtime typography, captured current `Docs/screenshots/`, and purged the previously removed unverified audio binaries across reachable Git history (`v1.0.0` and `main`) via `git-filter-repo`.
+
+### Changed
+- **Accessibility & Contrast (P0–P1):** Enforced `44×44px` minimum primary touch targets, visible `:focus-visible` indicators, WCAG AA cool-slate & cobalt tokens across Light and Dark modes, `Skip to main content` link, and Radix Focus-trapped Full-Screen display.
+- **Motion & Interface Composition (P2–P3):** Rebuilt layout around **Speak**, **Gestures**, and **Diagnostics** workspaces, refined responsive headers (`375px` / `768px` / `1280px`), animated speech waveform tied strictly to active playback, and `prefers-reduced-motion` support.
+
 ## [1.0.2] — MIT License, Attribution Notices & Native Web Speech Hygiene
 
 ### Added
@@ -29,12 +43,12 @@ All notable changes to Voxera are documented in this file based on verified repo
 - **Direct Web Bluetooth BLE Integration (`website/src/services/ble.ts`)**: Pairing with `"Voxera-Glove"` (`a7d40001-9f0b-4c89-b3af-6b12b5e20401` / `a7d40002-9f0b-4c89-b3af-6b12b5e20401`), UTF-8 notification decoding, manual disconnect, unexpected disconnect detection, one-click reconnect, and browser compatibility warnings.
 - **Snap-to-Value Calibration & Stability State Machine**: Configurable `SNAP_GESTURE_CONFIG` thresholds (`bentBelow`), snap targets (`straightVal`, `bentVal`), `±100` tolerance matching, 3-consecutive packet stability tracking (`stepSnapGestureTracker`), and neutral (`G:0` `ALL FINGERS STRAIGHT`) gating before triggering speech or accepting duplicate phrases.
 - **Hexadecimal 12-bit Telemetry Decoding**: Strict validation and decoding of `F:%03X%03X%03X%03X%03X` payloads into raw ADC values, snapped ADC values, and clamped bend percentages (`DeviceStatus.tsx` and `DiagnosticsPanel.tsx`).
-- **Hybrid Voice Output (`website/src/hooks/useSpeech.ts`)**: Pre-recorded English MP3 assets (`website/public/audio/*.mp3`) paired with native browser Web Speech API fallback (`window.speechSynthesis`), autoplay unlock prompt, watchdog retry logic, and Diagnostics speech logging.
+- **Speech Output Baseline (`website/src/hooks/useSpeech.ts`):** Added Web Speech API (`window.speechSynthesis`) playback, autoplay unlock, watchdog retry recovery, and Diagnostics speech logging *(note: temporary exhibition audio clips originally committed alongside this baseline were later removed from HEAD and purged from reachable Git history for license hygiene)*.
 - **Enhanced Demo Mode & Quick Actions (`DemoPanel.tsx`)**: Simulated `G:1`–`G:5` firmware presets alongside keyboard-accessible quick demos (`1`–`5`) and Auto Loop preview mode.
 - **Project Credits & Community Structure**: Added `TeamFooter.tsx`, comprehensive `Docs/` reference suite, `.github/workflows/ci.yml`, GitHub templates, and automated `node:test` suites (`website/tests/`).
 
 ### Changed
-- Updated gesture `G:5` phrase mapping and audio output from `I AM DOOM` to `THANK YOU` (`thank-you.mp3`).
+- Updated gesture `G:5` phrase mapping and voice output from `I AM DOOM` to `THANK YOU`.
 - Updated UI and Diagnostics to support 5 flex sensors only (removed all MPU6050/IMU orientation references).
 - Tightened TypeScript strictness (`noUnusedLocals`, `noUnusedParameters`) and removed unused Vite starter template assets.
 

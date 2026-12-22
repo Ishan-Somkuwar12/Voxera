@@ -8,20 +8,31 @@ interface SliderProps
   label?: string;
 }
 
-export function Slider({ className, label, ...props }: SliderProps) {
+export function Slider({
+  className,
+  label,
+  id,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  ...props
+}: SliderProps) {
   return (
     <SliderPrimitive.Root
-      aria-label={label}
       className={cn(
-        'relative flex w-full touch-none select-none items-center',
+        'relative flex min-h-[44px] w-full cursor-pointer touch-none select-none items-center',
         className
       )}
       {...props}
     >
-      <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-muted">
-        <SliderPrimitive.Range className="absolute h-full bg-primary" />
+      <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full border border-border bg-muted">
+        <SliderPrimitive.Range className="absolute h-full bg-primary transition-[width,left,right] duration-75 ease-out" />
       </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary bg-background shadow-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50" />
+      <SliderPrimitive.Thumb
+        id={id}
+        aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : label)}
+        aria-labelledby={ariaLabelledBy}
+        className="block h-5 w-5 rounded-full border-2 border-primary bg-background shadow-sm ring-offset-background transition-[transform,box-shadow,border-color] duration-150 ease-out motion-safe:hover:scale-110 motion-safe:active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+      />
     </SliderPrimitive.Root>
   );
 }

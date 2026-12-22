@@ -12,7 +12,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex items-center gap-0.5 rounded-lg bg-muted p-1',
+      'inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted p-1',
       className
     )}
     {...props}
@@ -27,12 +27,12 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5',
+      'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 py-1.5',
       'text-xs font-medium text-muted-foreground',
-      'ring-offset-background transition-all duration-150',
+      'ring-offset-background transition-[background-color,border-color,color,box-shadow] duration-150 ease-out',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
       'disabled:pointer-events-none disabled:opacity-50',
-      'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs',
+      'data-[state=active]:border-border data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs',
       className
     )}
     {...props}
@@ -49,7 +49,7 @@ const TabsContent = React.forwardRef<
     className={cn(
       'mt-3 ring-offset-background',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-      'data-[state=active]:animate-fade-in',
+      'motion-safe:data-[state=active]:animate-tab-enter',
       className
     )}
     {...props}

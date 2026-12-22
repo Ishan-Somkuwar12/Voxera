@@ -45,7 +45,7 @@ Voice playback relies exclusively on your browser's **Web Speech API** (`window.
 - **Linux Testing Note:**
   - **Speech Output:** Open-source Chromium builds on Linux rely on `speech-dispatcher` paired with a local TTS engine (typically `espeak-ng`, and `--enable-speech-dispatcher` in some Chromium builds) to populate `window.speechSynthesis.getVoices()`, whereas proprietary Google Chrome may also use online voices when signed in. Minimal desktops, containers, and headless systems without local TTS backends still run the UI, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` normally without audible output.
   - **Linux Web Bluetooth Limitations:** Web Bluetooth on Linux requires **BlueZ `5.41+`** (`5.43+` recommended) accessible over D-Bus in your desktop session. Behavior depends on distro packaging and browser confinement rather than a single universal flag: sandboxed installs (such as Snap-packaged Chromium on some Ubuntu systems) may restrict BlueZ D-Bus access until the `bluez` plug interface is connected, and older or specific Linux Chromium builds may require enabling `chrome://flags/#enable-experimental-web-platform-features`. Native `.deb`/`.rpm` Chrome packages on modern PolicyKit/BlueZ desktops typically access `bluetoothd` without extra group configuration.
-  - **Verification Scope:** Windows headless Chromium checks (`Microsoft Zira`) and `ubuntu-latest` CI runs (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`) were executed directly. Physical ESP32 BLE pairing, Linux desktop Bluetooth/TTS audio, macOS, Safari, Firefox, and mobile hardware runs reflect documented platform behavior rather than hands-on verification in this release.
+  - **Verification Scope:** Windows Chromium desktop/webview UI runs (`Microsoft` local SAPI English voices) and `ubuntu-latest` CI runs (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`) were executed directly. Physical ESP32 BLE pairing, Linux desktop Bluetooth/TTS audio, macOS, Safari, Firefox, and mobile hardware runs reflect documented platform behavior rather than hands-on verification in this release.
 
 ### Quality Checks & Automated Tests
 
@@ -53,7 +53,7 @@ Voice playback relies exclusively on your browser's **Web Speech API** (`window.
 cd website
 pnpm lint       # Oxlint static rules across src/
 pnpm typecheck  # Strict TypeScript build checks (tsc -b)
-pnpm test       # Node unit tests for BLE packet parsing, snap calibration, stability & voice selection
+pnpm test       # Node unit tests for BLE packet parsing, snap calibration, custom phrase storage & speech lifecycle
 pnpm build      # Production TypeScript check + Vite bundle -> dist/
 pnpm preview    # Serve production dist/ locally
 ```
@@ -65,12 +65,14 @@ pnpm preview    # Serve production dist/ locally
 Because the V1 physical glove was submitted to the college after our exhibition, Demo Mode and Manual Controls allow complete exploration in any modern browser:
 
 1. Click **Enable Voice Audio** (or click anywhere) so browser audio autoplay unlocks.
-2. Use **Quick Phrases** or the custom text box on the right in **Communication Mode**.
+2. Use **Quick Phrases**, pin favourites (`Star`), create/edit categorized **Custom Phrases**, type a one-off phrase, or assemble multi-part lines inside **Sentence Composer** in the **Speak** workspace.
 3. Click **Demo** in the header to launch **Simulated Gestures**:
    - Press keyboard shortcuts **`1`–`5`** or click `Hello`, `Thank You`, `Yes`, `No`, `I Need Help`.
+   - Use **`Shift+Space`** / **`Shift+Backspace`** outside form inputs to speak or step back in **Sentence Composer**.
    - Click firmware simulation buttons **`G:1`–`G:5`** (`CALL THE POLICE`, `NEED HELP`, `I AM MUTE`, `NEED WATER`, `THANK YOU`).
    - Toggle **Start Auto Loop** to cycle simulated presets cleanly.
-4. Switch to **Diagnostics** to inspect simulated 5-finger flex percentages, `Last Raw ADC`, speech logs, voice selector, and BLE protocol metadata.
+4. Open **Voice** (`Voice & Preferences` drawer) to inspect the active voice summary card, pick a system voice, adjust **Speed**, **Pitch**, or **Volume**, and run **Test Voice / Stop**.
+5. Switch to **Gestures** (`Gesture Reference Studio`) to browse all 20 hand postures, or open **Diagnostics** to inspect simulated 5-finger flex percentages, `Last Raw ADC`, speech logs, and BLE protocol metadata.
 
 ---
 

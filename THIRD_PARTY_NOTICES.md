@@ -270,9 +270,12 @@ The following runtime packages (direct and transitive dependencies bundled into 
 - **React packages (`Copyright (c) Meta Platforms, Inc. and affiliates.`):**
   - `react@19.3.1`, `react-dom@19.3.1`, `scheduler@0.28.0`
 - **Radix UI packages (`Copyright (c) 2022 WorkOS`):**
-  - `@radix-ui/number@1.1.3`, `@radix-ui/primitive@1.2.0`, `@radix-ui/react-arrow@1.1.17`, `@radix-ui/react-collection@1.2.0`, `@radix-ui/react-compose-refs@1.1.5`, `@radix-ui/react-context@1.3.0`, `@radix-ui/react-direction@1.2.0`, `@radix-ui/react-dismissable-layer@1.2.1`, `@radix-ui/react-focus-scope@1.3.1`, `@radix-ui/react-id@1.1.4`, `@radix-ui/react-popper@1.4.0`, `@radix-ui/react-portal@1.2.0`, `@radix-ui/react-presence@1.1.11`, `@radix-ui/react-primitive@2.2.0`, `@radix-ui/react-roving-focus@1.2.1`, `@radix-ui/react-slider@1.6.1`, `@radix-ui/react-slot@1.5.0`, `@radix-ui/react-switch@1.4.1`, `@radix-ui/react-tabs@1.2.1`, `@radix-ui/react-tooltip@1.4.1`, `@radix-ui/react-use-callback-ref@1.1.5`, `@radix-ui/react-use-controllable-state@1.3.0`, `@radix-ui/react-use-effect-event@0.0.5`, `@radix-ui/react-use-is-hydrated@0.1.3`, `@radix-ui/react-use-layout-effect@1.1.4`, `@radix-ui/react-use-rect@1.1.4`, `@radix-ui/react-use-size@1.1.5`, `@radix-ui/react-visually-hidden@1.2.13`, `@radix-ui/rect@1.1.3`
+  - `@radix-ui/number@1.1.3`, `@radix-ui/primitive@1.2.0`, `@radix-ui/react-arrow@1.1.17`, `@radix-ui/react-collection@1.2.0`, `@radix-ui/react-compose-refs@1.1.5`, `@radix-ui/react-context@1.3.0`, `@radix-ui/react-dialog@1.3.1`, `@radix-ui/react-direction@1.2.0`, `@radix-ui/react-dismissable-layer@1.2.1`, `@radix-ui/react-focus-guards@1.2.0`, `@radix-ui/react-focus-scope@1.3.1`, `@radix-ui/react-id@1.1.4`, `@radix-ui/react-popper@1.4.0`, `@radix-ui/react-portal@1.2.0`, `@radix-ui/react-presence@1.1.11`, `@radix-ui/react-primitive@2.2.0`, `@radix-ui/react-roving-focus@1.2.1`, `@radix-ui/react-slider@1.6.1`, `@radix-ui/react-slot@1.5.0`, `@radix-ui/react-switch@1.4.1`, `@radix-ui/react-tooltip@1.4.1`, `@radix-ui/react-use-callback-ref@1.1.5`, `@radix-ui/react-use-controllable-state@1.3.0`, `@radix-ui/react-use-effect-event@0.0.5`, `@radix-ui/react-use-is-hydrated@0.1.3`, `@radix-ui/react-use-layout-effect@1.1.4`, `@radix-ui/react-use-rect@1.1.4`, `@radix-ui/react-use-size@1.1.5`, `@radix-ui/react-visually-hidden@1.2.13`, `@radix-ui/rect@1.1.3`
 - **Floating UI packages (`Copyright (c) 2021-present Floating UI contributors`):**
   - `@floating-ui/core@1.8.0`, `@floating-ui/dom@1.8.0`, `@floating-ui/react-dom@2.1.9`, `@floating-ui/utils@0.2.12`
+- **Scroll-lock & sidecar helpers (`Copyright (c) 2017 Anton Korzunov`, `Copyright (c) 2020 Anton Korzunov`):**
+  - `aria-hidden@1.2.6`, `react-remove-scroll@2.7.2`, `react-remove-scroll-bar@2.3.8`, `react-style-singleton@2.2.3`, `use-callback-ref@1.3.3`, `use-sidecar@1.1.3`, `get-nonce@1.0.1`
+- **`detect-node-es@1.1.0` (`Copyright (c) 2017 Ilya Kantor`):**
 - **`clsx@2.1.1` (`Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)`):**
 - **`tailwind-merge@3.7.1` (`Copyright (c) 2021 Dany Castillo`):**
 
@@ -298,8 +301,30 @@ SOFTWARE.
 
 ---
 
+### BSD Zero-Clause License (`0BSD`)
+
+#### `tslib@2.9.1`
+- Repository: https://github.com/Microsoft/tslib
+
+```text
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+PERFORMANCE OF THIS SOFTWARE.
+```
+
+---
+
 ## 2. Repository Templates & Externally Loaded Runtime Fonts
 
 - **`CODE_OF_CONDUCT.md`**: Adapted from the Contributor Covenant, version 2.1 (Creative Commons Attribution 4.0 International — CC BY 4.0). Attribution is retained inside [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
 - **UI component styling conventions (`website/src/components/ui/`, `website/src/lib/utils.ts`)**: Component wrapper patterns over Radix UI follow conventions popularized by shadcn/ui (MIT License).
-- **Google Fonts (`Inter` and `Manrope`)**: Loaded at client runtime from `fonts.googleapis.com` by `website/index.html` (subject to the SIL Open Font License 1.1; font files are not bundled or redistributed by Voxera).
+- **Google Fonts (`DM Sans`, `Manrope`, and `JetBrains Mono`)**: Loaded at client runtime from `fonts.googleapis.com` by `website/index.html` (subject to the SIL Open Font License 1.1; font files are not bundled or redistributed by Voxera).
