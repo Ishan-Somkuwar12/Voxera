@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppSettings, VoiceSettings } from '../types';
 
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 
 const DEFAULT_SETTINGS: AppSettings = {
   settingsVersion: SETTINGS_VERSION,
@@ -12,7 +12,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     pitch: 1.0,
     volume: 1.0,
     autoSpeak: true,
-    engine: 'hybrid',
+    engine: 'webspeech',
   },
   showConfidence: true,
   demoMode: true,
@@ -26,17 +26,10 @@ function sanitizeNumber(value: unknown, min: number, max: number, fallback: numb
 }
 
 function sanitizeEngine(
-  engine: unknown,
-  settingsVersion: unknown
+  _engine: unknown,
+  _settingsVersion: unknown
 ): VoiceSettings['engine'] {
-  // Upgrade legacy v1 settings (which only had 'webspeech') once to reliable 'hybrid' mode
-  if (typeof settingsVersion !== 'number' || settingsVersion < SETTINGS_VERSION) {
-    return 'hybrid';
-  }
-  if (engine === 'hybrid' || engine === 'webspeech' || engine === 'audio') {
-    return engine;
-  }
-  return DEFAULT_SETTINGS.voice.engine;
+  return 'webspeech';
 }
 
 function loadSettings(): AppSettings {
@@ -92,7 +85,7 @@ export function useSettings() {
         voice: {
           ...prev.voice,
           ...patch,
-          engine: patch.engine ?? prev.voice.engine,
+          engine: 'webspeech',
         },
       };
       localStorage.setItem('voxera-settings', JSON.stringify(next));

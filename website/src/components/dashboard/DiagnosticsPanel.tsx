@@ -146,13 +146,7 @@ export function DiagnosticsPanel({
           <div className="space-y-0.5 text-xs">
             <p className="text-muted-foreground">
               Engine:{' '}
-              <span className="font-medium text-foreground">
-                {voiceSettings.engine === 'hybrid'
-                  ? 'Hybrid (Neural MP3 + Web Speech)'
-                  : voiceSettings.engine === 'audio'
-                    ? 'Built-in Neural MP3 Audio'
-                    : 'Web Speech API (with MP3 fallback)'}
-              </span>
+              <span className="font-medium text-foreground">Web Speech API (Browser Native)</span>
             </p>
             <p className="text-muted-foreground">
               Browser Support:{' '}

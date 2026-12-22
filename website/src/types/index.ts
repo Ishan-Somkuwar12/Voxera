@@ -89,7 +89,7 @@ export interface VoiceSettings {
   pitch?: number;
   volume: number;
   autoSpeak: boolean;
-  engine: 'hybrid' | 'webspeech' | 'audio';
+  engine: 'webspeech';
 }
 
 export interface SpeechLogEntry {

@@ -9,49 +9,11 @@ const CANCEL_SETTLE_DELAY_MS = 120;
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==';
 
-const AUDIO_ASSET_MAP: Record<string, string> = {
-  'call the police': 'call-the-police.mp3',
-  'need help': 'need-help.mp3',
-  'i am mute': 'i-am-mute.mp3',
-  'need water': 'need-water.mp3',
-  hello: 'hello.mp3',
-  'i need help': 'i-need-help.mp3',
-  'thank you': 'thank-you.mp3',
-  yes: 'yes.mp3',
-  no: 'no.mp3',
-  please: 'please.mp3',
-  water: 'water.mp3',
-  stop: 'stop.mp3',
-  food: 'food.mp3',
-  sorry: 'sorry.mp3',
-  hot: 'hot.mp3',
-  good: 'good.mp3',
-  bad: 'bad.mp3',
-  go: 'go.mp3',
-  come: 'come.mp3',
-  more: 'more.mp3',
-  cold: 'cold.mp3',
-  happy: 'happy.mp3',
-  sad: 'sad.mp3',
-  love: 'love.mp3',
-  'voxera voice output is active': 'test-voice.mp3',
-};
-
-const SORTED_ASSET_KEYS = Object.keys(AUDIO_ASSET_MAP).sort((a, b) => b.length - a.length);
-
 function normalizeLocale(lang: string): string {
   return lang.replace(/_/g, '-').toLowerCase();
 }
 
-function normalizePhraseKey(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[.!?,;:]+$/g, '')
-    .replace(/\s+/g, ' ');
-}
-
-function toNaturalSpeechCase(text: string): string {
+export function toNaturalSpeechCase(text: string): string {
   const trimmed = text.trim();
   if (!trimmed) return trimmed;
   // Convert ALL-CAPS hardware labels ("CALL THE POLICE") to sentence case for clearer OS TTS
@@ -60,47 +22,6 @@ function toNaturalSpeechCase(text: string): string {
     return lower.charAt(0).toUpperCase() + lower.slice(1);
   }
   return trimmed;
-}
-
-function buildAudioAssetUrl(filename: string): string {
-  const baseUrl =
-    (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  const cleanBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  return `${cleanBase}audio/${filename}`;
-}
-
-function resolveExactAudioAsset(text: string): { filename: string; url: string } | null {
-  const key = normalizePhraseKey(text);
-  const filename = AUDIO_ASSET_MAP[key];
-  if (!filename) return null;
-  return { filename, url: buildAudioAssetUrl(filename) };
-}
-
-function resolveAudioAssetSequence(text: string): { filename: string; url: string }[] | null {
-  const exact = resolveExactAudioAsset(text);
-  if (exact) return [exact];
-
-  let remaining = normalizePhraseKey(text);
-  if (!remaining) return null;
-
-  const sequence: { filename: string; url: string }[] = [];
-  while (remaining.length > 0 && sequence.length < 10) {
-    let matchedKey: string | null = null;
-    for (const candidate of SORTED_ASSET_KEYS) {
-      if (remaining === candidate || remaining.startsWith(`${candidate} `)) {
-        matchedKey = candidate;
-        break;
-      }
-    }
-    if (!matchedKey) {
-      return null;
-    }
-    const filename = AUDIO_ASSET_MAP[matchedKey];
-    sequence.push({ filename, url: buildAudioAssetUrl(filename) });
-    remaining = remaining.slice(matchedKey.length).trim();
-  }
-
-  return remaining.length === 0 && sequence.length > 0 ? sequence : null;
 }
 
 const NATURAL_VOICE_HINT =
@@ -131,16 +52,16 @@ function scoreVoice(
 function mapSpeechErrorMessage(errorCode: string, language: string): string {
   switch (errorCode) {
     case 'synthesis-failed':
-      return `Browser speech synthesis failed for "${language}". Try Built-in Neural Voice in Settings or check your OS speech output.`;
+      return `Browser speech synthesis failed for "${language}". Choose another System Voice in Settings or check your OS speech output.`;
     case 'language-unavailable':
     case 'voice-unavailable':
       return `No browser voice is available for "${language}". Choose another Speech Language or System Voice in Settings.`;
     case 'not-allowed':
-      return 'Browser blocked automatic voice playback. Click "Enable Audio", Speak, or Demo Mode directly to allow audio.';
+      return 'Browser blocked automatic voice playback. Click "Enable Voice Audio", Speak, or Demo directly to allow audio.';
     case 'audio-busy':
       return 'Device audio channel is busy. Try pressing Speak again.';
     case 'network':
-      return 'Selected network voice requires internet access. Choose Built-in Neural Voice or a local System Voice in Settings.';
+      return 'Selected network voice requires internet access. Choose a local System Voice in Settings.';
     default:
       return `Voice output error (${errorCode}). Translated text remains visible.`;
   }
@@ -190,7 +111,6 @@ export function useSpeech() {
 
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const audioElementRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const speakTimerRef = useRef<number | null>(null);
   const watchdogTimerRef = useRef<number | null>(null);
@@ -200,9 +120,7 @@ export function useSpeech() {
 
   const webSpeechSupported =
     typeof window !== 'undefined' && 'speechSynthesis' in window;
-  const audioElementSupported =
-    typeof window !== 'undefined' && typeof Audio !== 'undefined';
-  const supported = webSpeechSupported || audioElementSupported;
+  const supported = webSpeechSupported;
 
   const appendLog = useCallback((level: SpeechLogEntry['level'], message: string) => {
     const entry: SpeechLogEntry = {
@@ -224,21 +142,6 @@ export function useSpeech() {
     if (watchdogTimerRef.current !== null) {
       window.clearTimeout(watchdogTimerRef.current);
       watchdogTimerRef.current = null;
-    }
-  }, []);
-
-  const stopAudioElement = useCallback(() => {
-    const active = audioElementRef.current;
-    if (active) {
-      active.onended = null;
-      active.onerror = null;
-      try {
-        active.pause();
-        active.currentTime = 0;
-      } catch {
-        // ignore audio teardown errors
-      }
-      audioElementRef.current = null;
     }
   }, []);
 
@@ -328,7 +231,7 @@ export function useSpeech() {
     [markAudioUnlocked]
   );
 
-  // Automatically unlock Web Audio & HTMLAudio on the user's first pointer/key interaction
+  // Automatically unlock Web Audio & Web Speech on the user's first pointer/key interaction
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -350,7 +253,6 @@ export function useSpeech() {
   const stop = useCallback(() => {
     attemptIdRef.current++;
     clearTimers();
-    stopAudioElement();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const synth = window.speechSynthesis;
       if (synth.speaking || synth.pending || synth.paused) {
@@ -359,7 +261,7 @@ export function useSpeech() {
     }
     utteranceRef.current = null;
     setIsSpeaking(false);
-  }, [clearTimers, stopAudioElement]);
+  }, [clearTimers]);
 
   useEffect(() => stop, [stop]);
 
@@ -399,128 +301,9 @@ export function useSpeech() {
     }
   }, []);
 
-  const playAudioAssetSequence = useCallback(
-    (
-      assets: { filename: string; url: string }[],
-      originalText: string,
-      settings: VoiceSettings,
-      onFallback?: (reason: 'not-allowed' | 'asset-error') => void
-    ) => {
-      if (typeof Audio === 'undefined' || assets.length === 0) {
-        onFallback?.('asset-error');
-        return;
-      }
-
-      const attemptId = ++attemptIdRef.current;
-      clearTimers();
-      stopAudioElement();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        const synth = window.speechSynthesis;
-        if (synth.speaking || synth.pending) {
-          synth.cancel();
-        }
-      }
-
-      const safeVolume = Number.isFinite(settings.volume)
-        ? Math.max(0, Math.min(1, settings.volume))
-        : 1.0;
-      const safeRate = Number.isFinite(settings.rate)
-        ? Math.max(0.6, Math.min(1.8, settings.rate))
-        : 1.0;
-
-      const clipNames = assets.map(a => a.filename).join(' + ');
-      appendLog('info', `Speaking "${originalText}" via Neural Audio (${clipNames})`);
-
-      const playClipAt = (index: number) => {
-        if (attemptId !== attemptIdRef.current) return;
-        if (index >= assets.length) {
-          audioElementRef.current = null;
-          setIsSpeaking(false);
-          return;
-        }
-
-        const audio = new Audio(assets[index].url);
-        audio.volume = safeVolume;
-        audio.playbackRate = safeRate;
-        audioElementRef.current = audio;
-
-        audio.onended = () => {
-          if (attemptId !== attemptIdRef.current) return;
-          if (index + 1 < assets.length) {
-            playClipAt(index + 1);
-          } else {
-            audioElementRef.current = null;
-            setLastSpokenText(originalText);
-            setIsSpeaking(false);
-          }
-        };
-
-        audio.onerror = () => {
-          if (attemptId !== attemptIdRef.current) return;
-          audioElementRef.current = null;
-          setIsSpeaking(false);
-          appendLog('warn', `Neural audio asset "${assets[index].filename}" failed to load.`);
-          if (onFallback) {
-            onFallback('asset-error');
-          } else {
-            setSpeechError('Voice audio file failed to load. Check public/audio assets.');
-          }
-        };
-
-        setSpeechError(null);
-        setLastSpokenText(originalText);
-        setIsSpeaking(true);
-
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-          void playPromise
-            .then(() => {
-              if (attemptId === attemptIdRef.current) {
-                markAudioUnlocked(true);
-              }
-            })
-            .catch((err: unknown) => {
-              if (attemptId !== attemptIdRef.current) return;
-              audioElementRef.current = null;
-              setIsSpeaking(false);
-              const errName = err instanceof Error ? err.name : '';
-              if (errName === 'NotAllowedError') {
-                markAudioUnlocked(false);
-                appendLog(
-                  'warn',
-                  'Browser paused autoplay before first interaction. Click Enable Audio or Speak.'
-                );
-                if (onFallback) {
-                  onFallback('not-allowed');
-                } else {
-                  setSpeechError(mapSpeechErrorMessage('not-allowed', settings.language || 'en-US'));
-                }
-              } else {
-                appendLog('warn', `HTMLAudio playback error (${errName || 'unknown'}).`);
-                if (onFallback) {
-                  onFallback('asset-error');
-                }
-              }
-            });
-        }
-      };
-
-      playClipAt(0);
-    },
-    [appendLog, clearTimers, markAudioUnlocked, stopAudioElement]
-  );
-
   const speakWithWebSpeech = useCallback(
-    (
-      originalText: string,
-      settings: VoiceSettings,
-      fallbackAssets: { filename: string; url: string }[] | null
-    ) => {
+    (originalText: string, settings: VoiceSettings) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        if (fallbackAssets) {
-          playAudioAssetSequence(fallbackAssets, originalText, settings);
-          return;
-        }
         const msg =
           'Web Speech API (window.speechSynthesis) is unsupported in this browser. Translated text remains visible.';
         setSpeechError(msg);
@@ -540,7 +323,6 @@ export function useSpeech() {
       const attemptSpeak = (mode: 'selected' | 'default', omitLang = false) => {
         const attemptId = ++attemptIdRef.current;
         clearTimers();
-        stopAudioElement();
 
         const liveVoices = synth.getVoices();
         if (liveVoices.length > 0 && voicesRef.current.length === 0) {
@@ -654,13 +436,6 @@ export function useSpeech() {
             return;
           }
 
-          // Final fallback: play pre-rendered MP3 sequence if available
-          if (fallbackAssets && event.error !== 'not-allowed') {
-            appendLog('info', 'Falling back to Built-in Neural Audio asset.');
-            playAudioAssetSequence(fallbackAssets, originalText, settings);
-            return;
-          }
-
           setSpeechError(mapSpeechErrorMessage(event.error, settings.language || 'en-US'));
         };
 
@@ -690,19 +465,15 @@ export function useSpeech() {
                 attemptSpeak('default', false);
               }
             }, CANCEL_SETTLE_DELAY_MS);
-          } else if (fallbackAssets) {
-            appendLog('warn', 'Web Speech stalled; switching to Built-in Neural Audio fallback.');
-            synth.cancel();
-            playAudioAssetSequence(fallbackAssets, originalText, settings);
           } else {
             appendLog(
               'error',
-              'Browser speech synthesis stalled before starting. Check system audio output or switch to Built-in Voice in Settings.'
+              'Browser speech synthesis stalled before starting. Check system audio output or select a different System Voice in Settings.'
             );
             synth.cancel();
             setIsSpeaking(false);
             setSpeechError(
-              'Browser speech synthesis did not start. Verify system speaker volume, OS TTS voices, or enable Built-in Neural Voice in Settings.'
+              'Browser speech synthesis did not start. Verify system speaker volume and OS TTS voices.'
             );
           }
         }, timeoutMs);
@@ -721,7 +492,7 @@ export function useSpeech() {
         attemptSpeak('selected');
       }
     },
-    [appendLog, clearTimers, markAudioUnlocked, playAudioAssetSequence, stopAudioElement]
+    [appendLog, clearTimers, markAudioUnlocked]
   );
 
   const speak = useCallback(
@@ -742,48 +513,9 @@ export function useSpeech() {
         return;
       }
 
-      const isEnglish = normalizeLocale(settings.language || 'en-US').startsWith('en');
-      const hasCustomVoiceOverride = Boolean(settings.voiceURI);
-      const exactAssets = isEnglish ? resolveExactAudioAsset(cleanText) : null;
-      const sequenceAssets = isEnglish ? resolveAudioAssetSequence(cleanText) : null;
-      const engine = settings.engine || 'hybrid';
-
-      if (engine === 'audio') {
-        if (sequenceAssets) {
-          playAudioAssetSequence(sequenceAssets, cleanText, settings, reason => {
-            if (reason === 'asset-error' && webSpeechSupported) {
-              speakWithWebSpeech(cleanText, settings, null);
-            } else if (reason === 'not-allowed') {
-              setSpeechError(mapSpeechErrorMessage('not-allowed', settings.language || 'en-US'));
-            }
-          });
-          return;
-        }
-        speakWithWebSpeech(cleanText, settings, null);
-        return;
-      }
-
-      if (engine === 'hybrid' && exactAssets && !hasCustomVoiceOverride) {
-        playAudioAssetSequence([exactAssets], cleanText, settings, reason => {
-          if (reason === 'not-allowed') {
-            if (webSpeechSupported) {
-              // If inside a click or if Web Speech allows, still attempt Web Speech cleanly
-              speakWithWebSpeech(cleanText, settings, null);
-            } else {
-              setSpeechError(mapSpeechErrorMessage('not-allowed', settings.language || 'en-US'));
-            }
-            return;
-          }
-          if (webSpeechSupported) {
-            speakWithWebSpeech(cleanText, settings, null);
-          }
-        });
-        return;
-      }
-
-      speakWithWebSpeech(cleanText, settings, sequenceAssets);
+      speakWithWebSpeech(cleanText, settings);
     },
-    [appendLog, clearTimers, playAudioAssetSequence, speakWithWebSpeech, webSpeechSupported]
+    [appendLog, clearTimers, speakWithWebSpeech]
   );
 
   const clearSpeechError = useCallback(() => setSpeechError(null), []);

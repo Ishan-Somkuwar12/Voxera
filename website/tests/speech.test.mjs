@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 
 const websiteDir = path.resolve(import.meta.dirname, '..');
+const repoRoot = path.resolve(websiteDir, '..');
 
 let tmpOutDir;
 let speechMod;
@@ -18,12 +19,6 @@ before(async () => {
     'node_modules',
     '.bin',
     process.platform === 'win32' ? 'tsc.cmd' : 'tsc'
-  );
-
-  const envShimPath = path.join(tmpOutDir, 'import-meta-shim.d.ts');
-  fs.writeFileSync(
-    envShimPath,
-    'interface ImportMeta { readonly env?: { readonly BASE_URL?: string } }\n'
   );
 
   const tscArgs = [
@@ -41,14 +36,13 @@ before(async () => {
     '--skipLibCheck',
     '--outDir',
     tmpOutDir,
-    envShimPath,
     path.join(websiteDir, 'src', 'hooks', 'useSpeech.ts'),
     path.join(websiteDir, 'src', 'types', 'index.ts'),
   ];
 
   execFileSync(
     process.platform === 'win32' ? 'cmd.exe' : tscBin,
-    process.platform === 'win32' ? ['/d', '/c', tscBin, ...tscArgs] : tscArgs,
+    process.platform === 'win32' ? ['/d', '/s', '/c', tscBin, ...tscArgs] : tscArgs,
     { cwd: websiteDir, stdio: 'pipe' }
   );
 
@@ -78,7 +72,7 @@ after(() => {
   }
 });
 
-describe('Web Speech voice selection and static audio assets', () => {
+describe('Web Speech voice selection, casing, and license hygiene', () => {
   it('prefers local English natural voices over remote fallback voices', () => {
     const voices = [
       { name: 'Remote Voice', lang: 'en-US', localService: false, default: true, voiceURI: 'remote-us' },
@@ -101,13 +95,19 @@ describe('Web Speech voice selection and static audio assets', () => {
     assert.equal(speechMod.resolveBestSpeechVoice([], 'en-US'), null);
   });
 
-  it('ships pre-rendered thank-you.mp3 and omits removed i-am-doom.mp3', () => {
-    const audioDir = path.join(websiteDir, 'public', 'audio');
-    assert.equal(fs.existsSync(path.join(audioDir, 'thank-you.mp3')), true);
-    assert.equal(fs.existsSync(path.join(audioDir, 'call-the-police.mp3')), true);
-    assert.equal(fs.existsSync(path.join(audioDir, 'need-help.mp3')), true);
-    assert.equal(fs.existsSync(path.join(audioDir, 'i-am-mute.mp3')), true);
-    assert.equal(fs.existsSync(path.join(audioDir, 'need-water.mp3')), true);
-    assert.equal(fs.existsSync(path.join(audioDir, 'i-am-doom.mp3')), false);
+  it('normalizes uppercase hardware phrase labels for natural speech cadence', () => {
+    assert.equal(speechMod.toNaturalSpeechCase('CALL THE POLICE'), 'Call the police');
+    assert.equal(speechMod.toNaturalSpeechCase('THANK YOU'), 'Thank you');
+    assert.equal(speechMod.toNaturalSpeechCase('Hello'), 'Hello');
+  });
+
+  it('uses custom SVG mark, ships third-party notices, and contains no unverified MP3s', () => {
+    assert.equal(fs.existsSync(path.join(websiteDir, 'public', 'audio')), false);
+    assert.equal(fs.existsSync(path.join(websiteDir, 'public', 'THIRD_PARTY_NOTICES.txt')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'THIRD_PARTY_NOTICES.md')), true);
+
+    const faviconSvg = fs.readFileSync(path.join(websiteDir, 'public', 'favicon.svg'), 'utf8');
+    assert.match(faviconSvg, /#4F46E5/);
   });
 });

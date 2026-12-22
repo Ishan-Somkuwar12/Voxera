@@ -55,12 +55,6 @@ function SettingRow({
   );
 }
 
-const ENGINE_OPTIONS = [
-  { value: 'hybrid', label: 'Hybrid: Built-in Voice + Web Speech (Recommended)' },
-  { value: 'audio', label: 'Built-in Neural Voice Audio Only' },
-  { value: 'webspeech', label: 'Browser Web Speech API (with Audio Fallback)' },
-] as const;
-
 export function VoiceSettingsPanel({
   settings,
   availableVoices = [],
@@ -71,7 +65,6 @@ export function VoiceSettingsPanel({
   onTestVoice,
 }: VoiceSettingsProps) {
   const { voice, showConfidence, phraseBuilderMode, audioFeedback, demoMode } = settings;
-  const activeEngine = voice.engine || 'hybrid';
 
   const langPrefix = voice.language.split('-')[0].toLowerCase();
   const filteredVoices = availableVoices.filter(v =>
@@ -92,11 +85,7 @@ export function VoiceSettingsPanel({
           <div>
             <p className="text-xs font-medium text-foreground">Voice Output Engine</p>
             <p className="text-[11px] text-muted-foreground">
-              {activeEngine === 'hybrid'
-                ? 'Built-in Neural MP3 + Web Speech fallback'
-                : activeEngine === 'audio'
-                  ? 'Pre-rendered MP3 voices for reliable playback'
-                  : 'Browser native TTS with MP3 safety fallback'}
+              Browser Web Speech API (zero external TTS dependencies)
             </p>
           </div>
           {onTestVoice && (
@@ -111,16 +100,6 @@ export function VoiceSettingsPanel({
             </Button>
           )}
         </div>
-        <Select
-          aria-label="Voice Output Engine"
-          value={activeEngine}
-          onChange={e =>
-            onUpdateVoice({
-              engine: e.target.value as AppSettings['voice']['engine'],
-            })
-          }
-          options={ENGINE_OPTIONS}
-        />
       </div>
 
       <div className="space-y-2.5">
